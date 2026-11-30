@@ -1,0 +1,36 @@
+Tema 1. LENGUAJE LÓGICO-MATEMÁTICO.
+   DEMOSTRACIONES. RESOLUCIÓN DE
+                    PROBLEMASIntroducción al lenguaje
+
+      Definición (Proposición matemática)
+      Enunciado matemático del que tiene sentido decir si es
+      verdadero (V) o falso (F).
+
+      Nota 1: Una pregunta no es una proposición.Conectores
+  1 Negación
+  2 Conjunción
+  3 DisyunciónEjemplos de negación
+
+      Ejercicio
+      Niega la frase «hace sol y hace frío».Implicación
+  Si p entonces q.
+  Solo es F cuando p es V y q es F.Doble implicación
+  p si y solo si q.Tablas de verdad
+  Se escriben todas las combinaciones de V y F.Cuantificadores
+  Para todo, existe.
+
+      Ejemplo
+      Todo número par es divisible entre 2.Tautologías y contradicciones
+
+      Definición (Tautología)
+      Fórmula cuyo valor siempre es V, sea cual sea el de sus variables.
+
+      Definición (Contradicción)
+      Fórmula cuyo valor siempre es F.
+
+      Ejercicio
+      Comprueba con una tabla cuáles de estas fórmulas son tautologías: p ∨ ¬p, p ∧ ¬p.Demostraciones
+  Directa, por contraposición y por reducción al absurdo.
+
+      Teorema
+      Si n² es par, n es par.

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DashBoardTelco</title>
+  <link rel="preload" href="vendor/inter/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/tema-inicial.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <div class="shell">
+    <!-- Menú lateral (escritorio). Cada enlace lleva a una vista: #/<ruta> -->
+    <nav class="rail" aria-label="Secciones">
+      <div class="brand">Dashboard<span>Telco</span></div>
+      <div class="nav-anadir"></div>
+      <a href="#/hoy" data-ruta="hoy"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#house"/></svg>Hoy</a>
+      <a href="#/calendario" data-ruta="calendario"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#calendar-days"/></svg>Calendario y fechas</a>
+      <a href="#/repaso" data-ruta="repaso"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#rotate-ccw"/></svg>Repaso<span class="cuenta" data-cuenta-repaso hidden></span></a>
+      <div class="grupo">Estudio</div>
+      <a href="#/temas" data-ruta="temas"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#book-open"/></svg>Asignaturas y temas</a>
+      <a href="#/anteriores" data-ruta="anteriores"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#circle-help"/></svg>Exámenes anteriores</a>
+      <a href="#/horas" data-ruta="horas"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#clock"/></svg>Horas</a>
+      <a href="#/notas" data-ruta="notas"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#chart-column"/></svg>Notas</a>
+      <a href="#/grafo" data-ruta="grafo"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#share-2"/></svg>Grafo</a>
+      <div class="grupo">Otros</div>
+      <a href="#/papelera" data-ruta="papelera"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#trash-2"/></svg>Papelera</a>
+      <div class="tema-sel"></div>
+      <div id="estado" class="estado">Conectando…</div>
+      <div id="estado-error" class="vh" role="status"></div>
+    </nav>
+    <main id="contenido" tabindex="-1">
+      <div id="aviso-copia" class="aviso-copia" role="status" hidden></div>
+      <div id="app"></div>
+    </main>
+  </div>
+  <!-- Barra inferior (móvil): 4 vistas principales y «Más» con el resto -->
+  <nav class="barra-movil" aria-label="Secciones">
+    <a href="#/hoy" data-ruta="hoy"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#house"/></svg>Hoy</a>
+    <a href="#/calendario" data-ruta="calendario"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#calendar-days"/></svg>Calendario</a>
+    <a href="#/repaso" data-ruta="repaso"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#rotate-ccw"/></svg>Repaso<span class="cuenta" data-cuenta-repaso hidden></span></a>
+    <a href="#/temas" data-ruta="temas"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#book-open"/></svg>Temas</a>
+    <button type="button" class="mas-btn" aria-expanded="false" aria-controls="mas-menu"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#ellipsis"/></svg>Más</button>
+    <div id="mas-menu" class="mas-menu" hidden>
+      <a href="#/anteriores" data-ruta="anteriores"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#circle-help"/></svg>Exámenes anteriores</a>
+      <a href="#/horas" data-ruta="horas"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#clock"/></svg>Horas</a>
+      <a href="#/notas" data-ruta="notas"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#chart-column"/></svg>Notas</a>
+      <a href="#/grafo" data-ruta="grafo"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#share-2"/></svg>Grafo</a>
+      <a href="#/papelera" data-ruta="papelera"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#trash-2"/></svg>Papelera</a>
+      <div class="tema-sel"></div>
+    </div>
+  </nav>
+  <dialog id="anadir" class="dlg" aria-labelledby="anadir-titulo">
+    <div class="dlg-in">
+      <div class="dlg-cab">
+        <h2 id="anadir-titulo">Añadir</h2>
+        <button type="button" class="cerrar" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#x"/></svg></button>
+      </div>
+      <div id="anadir-cuerpo"></div>
+    </div>
+  </dialog>
+  <dialog id="procesar" class="dlg" aria-labelledby="procesar-titulo">
+    <div class="dlg-in">
+      <div class="dlg-cab">
+        <h2 id="procesar-titulo">Procesar archivos</h2>
+        <button type="button" class="cerrar" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="vendor/lucide/iconos.svg#x"/></svg></button>
+      </div>
+      <div id="procesar-cuerpo"></div>
+    </div>
+  </dialog>
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

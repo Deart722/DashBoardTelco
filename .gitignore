@@ -1,0 +1,18 @@
+# Repositorio solo de la herramienta: sin datos personales ni material de clase.
+# Lista blanca: se ignora todo salvo lo que se nombra abajo.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/CLAUDE.md
+!/plantillas/
+!/web/
+
+# Copias de seguridad del vault (cientos de MB, con notas y PDF)
+/web/.copias/
+
+# Por si acaso
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,5 @@
+# Finales de línea LF en todo el repositorio (la web los exige)
+* text=auto eol=lf
+*.pdf binary
+*.woff2 binary
+*.png binary

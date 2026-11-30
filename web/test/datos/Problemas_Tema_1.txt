@@ -1,0 +1,4 @@
+Problemas Tema 1. Ejemplo de hoja de problemas. Curso 2014‐15
+1. Pasa 25 a binario.
+2. Suma 0101 y 0011 en binario.
+3. ¿Cuántos números se representan con 4 bits?
