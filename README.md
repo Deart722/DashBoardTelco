@@ -21,11 +21,16 @@ La web espera estar en `<vault>/DashBoardTelco/web/` y lee `<vault>/raw/` y `<va
 ```powershell
 cd C:\ruta\a\tu\Vault
 git clone https://github.com/Deart722/DashBoardTelco.git DashBoardTelco
-cd DashBoardTelco\web\server
-node server.js
 ```
 
-Abre http://localhost:3000. Las carpetas de datos (`asignaturas/`, `temas/`, `examenes/`…) se van creando cuando añades cosas desde la web.
+## Abrirlo con doble clic
+
+- **Windows**: doble clic en `web/lanzar/DashBoardTelco.cmd`. Arranca el servidor en una ventana y abre la página en tu navegador en cuanto responde. Si ya estaba en marcha, solo abre la página. Para pararlo, cierra esa ventana.
+- **Acceso directo** en el escritorio y en el menú Inicio: clic derecho en `web/lanzar/crear-acceso-directo.ps1` → «Ejecutar con PowerShell». La ventana del servidor se abre minimizada.
+- **Linux y macOS**: `web/lanzar/dashboardtelco.sh`.
+- **A mano**: `cd DashBoardTelco/web/server` y `node server.js`; después abre http://localhost:3000.
+
+Las carpetas de datos (`asignaturas/`, `temas/`, `examenes/`…) se van creando cuando añades cosas desde la web.
 
 ## Estructura del vault
 
@@ -102,6 +107,10 @@ Cada prueba usa un vault temporal y un servidor en el puerto 3001. Si no tienes 
 - Los finales de línea son LF y no se usa `node_modules`.
 
 `CLAUDE.md` contiene las instrucciones para trabajar en el proyecto con Claude Code.
+
+## Licencia
+
+[MIT](LICENSE). Puedes usarlo, modificarlo y redistribuirlo, siempre que conserves el aviso de copyright.
 
 ## Licencias de terceros
 

@@ -3,6 +3,23 @@
 Interfaz web de DashBoardTelco. Lee el frontmatter de las notas de `DashBoardTelco/` y se actualiza sola cuando creas o cambias notas. Es la única forma de dar de alta asignaturas, temas, fechas y archivos: el formulario `Gestor.md` de Obsidian se retiró (está en `papelera/`, sin botón de restaurar porque vivía en la raíz de `DashBoardTelco/`). El botón **+ Añadir** abre un cuadro con pestañas (Asignatura, Temas, Archivos, Fechas, Pregunta, Sesión, Calificación) para crear asignaturas, temas, fechas (examen, entrega, práctica o laboratorio), preguntas de repaso, sesiones de estudio y calificaciones, y subir archivos a `raw/<Asignatura>/` arrastrándolos. Nunca sobrescribe nada: si ya existe, avisa. Desde la web también se responden las preguntas de repaso, se marcan los ejercicios de los temas y las tareas del plan semanal, se editan o eliminan notas y se restauran desde la papelera (ver más abajo).
 
 ## Arrancar
+**Con doble clic (Windows):** `lanzar/DashBoardTelco.cmd`
+- Comprueba que está Node.
+- Si el servidor ya responde en `PORT` (por defecto 3000), solo abre la página: nunca arranca un segundo servidor ni para el que hay.
+- Si no responde, arranca `node server.js` en esa ventana y abre `http://localhost:<PORT>/` en el navegador predeterminado en cuanto responde (espera hasta 15 s).
+- Para pararlo, cierra la ventana.
+
+El navegador lo abre el lanzador, no el servidor: el único programa externo que ejecuta el servidor sigue siendo `pdftotext`.
+
+`lanzar/crear-acceso-directo.ps1` crea `DashBoardTelco.lnk`:
+- dónde: en el escritorio y en el menú Inicio;
+- a qué apunta: a este `.cmd`, con la ventana minimizada;
+- no pide permisos de administrador;
+- si el acceso directo ya existe, lo actualiza.
+
+`lanzar/dashboardtelco.sh` hace lo mismo en Linux y macOS (`xdg-open` / `open`). El `.cmd` va con finales CRLF (`.gitattributes`); todo lo demás, con LF.
+
+**A mano:**
 1. Abre una terminal en `DashBoardTelco/web/server/`.
 2. Ejecuta `node server.js`.
 3. Abre http://localhost:3000. Para pararlo, Ctrl+C.
