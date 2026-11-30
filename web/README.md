@@ -45,7 +45,7 @@ server/
   lib/eventos.js     avisos en vivo al navegador (/api/events)
   lib/util.js        limpieza de nombres, números y fechas
   lib/enlaces.js     grafo de [[enlaces]] de las notas, sin LLM
-  routes/datos.js    GET /api/data (con ETag), /api/raw, /api/papelera y /api/events
+  routes/datos.js    GET /api/data (con ETag), /api/raw, /api/papelera y /api/events (borrar o vaciar la papelera: routes/editar.js)
   routes/ficha.js    GET /api/ficha?archivo= (ejercicios de una ficha)
   routes/pdf.js      GET /api/pdf?ruta=raw/….pdf (bytes de un PDF de raw/ para el visor del examen antiguo; solo lectura, solo PDFs dentro de raw/)
   routes/importar.js POST /api/importar/vista (solo lee) y /api/importar (crea lo confirmado); lib/importar.js: lectores .csv/.xlsx y detección de cabeceras
@@ -160,7 +160,7 @@ Asignaturas (vista Asignaturas), temas y preguntas (vista Apuntes; las preguntas
 ### Papelera
 `DashBoardTelco/papelera/` guarda las notas eliminadas como `AAAA-MM-DD HHMMSS <carpeta> - <nombre>.md` (p. ej. `2026-11-12 093015 sesiones - Sesion 2026-11-12 Algebra.md`): la carpeta de origen va en el propio nombre, sin archivo índice aparte. Sus notas no cuentan como datos (no salen en Repaso, Horas, etc.).
 
-La vista **Papelera** (último enlace del menú; en móvil, dentro de «Más») las lista con su carpeta de origen y la fecha y hora de eliminación. **Restaurar** devuelve la nota a su carpeta con su nombre original; si ya hay una nota con ese nombre, responde 409 y no mueve nada (renombra o mueve antes la otra en Obsidian). Las que no llevan la carpeta en el nombre (puestas a mano) salen sin botón: muévelas tú en Obsidian. Desde la web **nunca** se borra nada de la papelera; para borrar una nota del todo, hazlo tú en Obsidian.
+La vista **Papelera** (último enlace del menú; en móvil, dentro de «Más») las lista con su carpeta de origen y la fecha y hora de eliminación. **Restaurar** devuelve la nota a su carpeta con su nombre original; si ya hay una nota con ese nombre, responde 409 y no mueve nada (renombra o mueve antes la otra en Obsidian). Las que no llevan la carpeta en el nombre (puestas a mano) salen sin botón: muévelas tú en Obsidian. **Borrar** (en cada fila) quita esa nota del disco y **Vaciar papelera** (encima de la lista) las quita todas; las dos piden confirmación y **no se pueden deshacer** desde la web (solo recuperar desde la copia de seguridad diaria, `copia/`). Rutas: `POST /api/papelera/borrar { archivo, confirmar: true }` (404 si ya no está) y `POST /api/papelera/vaciar { total, confirmar: true }` (409 si la papelera cambió desde que la web contó `total`; no borra nada). Solo borran archivos `.md` que lista `leerPapelera()`, dentro de `papelera/`; sin `confirmar` dan 400 y, como toda escritura, exigen `X-DBT`. Pruebas: `test/papelera-borrar.test.js`.
 
 ### Repaso desde la web
 - **+ Añadir → Pregunta**: asignatura, tema (de esa asignatura), **origen obligatorio** (una nota de `wiki/` o un archivo de `raw/<Asignatura>/`), pregunta y respuesta. Crea `repaso/<Tema> - P<n>.md` (n = el siguiente número tras el mayor que ya tenga ese tema) con el formato de la plantilla «Nueva pregunta»: la respuesta va en el callout plegado `> [!question]- Respuesta`, `proximo_repaso` = hoy, `intervalo: 1`, `facilidad: 2.5`, `ultimo:` (vacío) y `repasos: 0`.

@@ -127,6 +127,8 @@ main section { margin-top:36px; scroll-margin-top:16px; }
 .btn-ico { width:32px; height:32px; padding:0; background:none; color:var(--ink2); border:1px solid transparent; }
 .btn-ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 45%, transparent); background:color-mix(in srgb, var(--ok) 10%, var(--surface)); }
 .peligro { color:var(--danger); border-color:color-mix(in srgb, var(--danger) 45%, transparent); }
+.papelera-acc { margin:0 0 12px; }
+.papelera-fila-acc { display:inline-flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
 .btn:disabled, .btn-sec:disabled, .btn-mini:disabled { opacity:.6; cursor:default; }
 .btn[aria-busy="true"], .btn-sec[aria-busy="true"], .btn-mini[aria-busy="true"] { cursor:progress; }
 .cerrar { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border:0; border-radius:var(--r-sm); background:none; color:var(--ink2); cursor:pointer; }

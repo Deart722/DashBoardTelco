@@ -1,5 +1,6 @@
 // Edición desde la web: marcar y añadir tareas del plan semanal, editar el frontmatter, quitar enlaces a archivos y eliminar notas.
-// Reglas: nunca se borra nada (eliminar = mover a DashBoardTelco/papelera/), nunca se toca raw/,
+// Reglas: eliminar = mover a DashBoardTelco/papelera/; solo se borra del disco desde la Papelera (una nota o vaciarla, con confirmación),
+// nunca se toca raw/,
 // y si la nota cambió desde que la web la leyó, se responde 409 sin escribir.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -156,7 +157,7 @@ function eliminar(b) {
 }
 
 // POST /api/restaurar { archivo }: devuelve una nota de la papelera a su carpeta con su nombre original.
-// Si ya hay una nota con ese nombre, 409 y no se mueve nada. Desde la web nunca se borra de la papelera.
+// Si ya hay una nota con ese nombre, 409 y no se mueve nada.
 function restaurar(b) {
   const e = vault.leerPapelera().find((x) => x.archivo === b.archivo);
   if (!e) throw new Err(404, "Esa nota ya no está en la papelera; recarga.");
@@ -167,6 +168,39 @@ function restaurar(b) {
   fs.mkdirSync(dir, { recursive: true });
   fs.renameSync(origen, destino);
   return "Restaurada: " + e.carpeta + "/" + e.nombre + ".";
+}
+
+// ---------- Borrar definitivamente (solo notas que ya están en la papelera) ----------
+// Solo se borran archivos .md que lista leerPapelera(), siempre dentro de DashBoardTelco/papelera/. No hay vuelta atrás
+// salvo la copia de seguridad diaria (web/copia/). Ambas rutas exigen confirmar:true (la web lo envía tras el confirm()).
+
+// POST /api/papelera/borrar { archivo, confirmar: true }
+function borrarDePapelera(b) {
+  if (b.confirmar !== true) throw new Err(400, "Confirma el borrado definitivo.");
+  const e = vault.leerPapelera().find((x) => x.archivo === b.archivo);
+  if (!e) throw new Err(404, "Esa nota ya no está en la papelera; recarga.");
+  const ruta = path.join(PAPELERA, e.archivo + ".md");
+  if (!dentro(PAPELERA, ruta) || path.dirname(ruta) !== PAPELERA) throw new Err(400, "Nombre no válido.");
+  fs.unlinkSync(ruta);
+  return "Borrada definitivamente: " + e.nombre + ".";
+}
+
+// POST /api/papelera/vaciar { total, confirmar: true }: total = número de notas que la web mostraba.
+// Si la papelera cambió entretanto (otra nota eliminada o restaurada), 409 y no se borra nada.
+function vaciarPapelera(b) {
+  if (b.confirmar !== true) throw new Err(400, "Confirma el borrado definitivo.");
+  const todas = vault.leerPapelera();
+  if (typeof b.total !== "number" || b.total !== todas.length) throw new Err(409, "La papelera cambió; recarga y vuelve a confirmar.");
+  if (!todas.length) return "La papelera ya estaba vacía.";
+  let n = 0;
+  const fallos = [];
+  for (const e of todas) {
+    const ruta = path.join(PAPELERA, e.archivo + ".md");
+    if (!dentro(PAPELERA, ruta) || path.dirname(ruta) !== PAPELERA) continue;
+    try { fs.unlinkSync(ruta); n++; } catch (err) { fallos.push(e.nombre); }
+  }
+  if (fallos.length) throw new Err(500, "Se borraron " + n + " y no se pudieron borrar " + fallos.length + ": " + fallos.slice(0, 5).join(", ") + (fallos.length > 5 ? "…" : "") + ".");
+  return "Papelera vaciada: " + n + (n === 1 ? " nota borrada" : " notas borradas") + " definitivamente.";
 }
 
 // ---------- Repaso ----------
@@ -295,6 +329,8 @@ module.exports = [
   { metodo: "POST", ruta: "/api/plan/tarea", escritura: true, manejar: json(tarea) },
   { metodo: "POST", ruta: "/api/repaso/responder", escritura: true, manejar: json(responderPregunta) },
   { metodo: "POST", ruta: "/api/restaurar", escritura: true, manejar: json(restaurar) },
+  { metodo: "POST", ruta: "/api/papelera/borrar", escritura: true, manejar: json(borrarDePapelera) },
+  { metodo: "POST", ruta: "/api/papelera/vaciar", escritura: true, manejar: json(vaciarPapelera) },
   { metodo: "POST", ruta: "/api/ejercicio/marcar", escritura: true, manejar: json(marcarEjercicio) },
   { metodo: "POST", ruta: "/api/entregable/anadir", escritura: true, manejar: json(entregable) },
 ];

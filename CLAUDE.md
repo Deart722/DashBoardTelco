@@ -31,7 +31,7 @@ Están en `C:\Vault\.claude\agents\`. Úsalos cuando encajen, sin esperar a que 
 - Las escrituras exigen la cabecera `X-DBT` y un origen `localhost`.
 - Crear nunca sobrescribe: si ya existe, responde 409.
 - Editar, marcar y responder dan 409 si cambió el `mtime` de la nota o la línea.
-- Eliminar es mover a `papelera/`; desde la web nunca se borra nada.
+- Eliminar es mover a `papelera/`. Lo único que borra del disco es la vista Papelera («Borrar» una nota o «Vaciar papelera»), siempre tras confirmar en la web y solo dentro de `papelera/`.
 - Las dependencias se copian a `web/public/vendor/` o `web/server/vendor/` con su licencia; nunca `node_modules` dentro del vault.
 - Finales de línea LF. Nunca reescribas JS ni CSS con Python.
 - Las pruebas, en `PORT=3001`, con notas «PRUEBA » creadas y eliminadas desde la web. Nunca pares el servidor del puerto 3000.
@@ -43,7 +43,7 @@ Están en `C:\Vault\.claude\agents\`. Úsalos cuando encajen, sin esperar a que 
 ## Reglas de las notas
 
 - No cambies el formato del frontmatter: la web depende de él (el de las preguntas de `repaso/` es el descrito abajo). Edita solo las claves necesarias y conserva el resto, su orden y el cuerpo.
-- Nunca borres notas de `papelera/` sin confirmación expresa del usuario.
+- Nunca borres notas de `papelera/` sin confirmación expresa del usuario (en la web, el `confirm()` de «Borrar»/«Vaciar papelera»).
 - Las asignaturas (`plantillas/Nueva asignatura.md`) llevan, además de `nombre`, `curso`, `cuatrimestre`, `creditos`, `estado`, `profesor` y `horas_semana_plan`, cuatro claves **opcionales** de evaluación: `nota_minima_examen` y `nota_minima_practicas` (nota mínima sobre 10 que hay que sacar en ese bloque aunque la media pase de 5) y `peso_examen` y `peso_practicas` (fracción de la nota final, 0–1, que suman como mucho 1; 0,6 = 60 %). Vacías = sin definir; la web no calcula con lo que falta ni lo inventa (los valores salen de la guía docente, no se rellenan por suposición). Las calificaciones de `notas/` usan `prueba: práctica` para el bloque de prácticas y `parcial` o `examen` para el de examen, y `peso` como fracción del total de la asignatura.
 - Las asignaturas admiten dos claves **opcionales** más: `estado: archivada` (curso terminado: la web la oculta, con sus temas, preguntas, sesiones, notas, fichas y fechas, salvo «Ver archivo»; no se mueve ni borra nada) y `curso_academico: "2026-27"`. Se escriben desde la web (Archivar curso / Restaurar, que solo reescriben `estado` y `curso_academico`); sin ellas la nota sigue siendo válida.
 - Las fechas de `examenes/` de tipo `entrega`, `practica` y `laboratorio` pueden llevar una sección `## Entregables` (U8) con casillas `- [ ] Enunciado leído`, `- [ ] Código`, `- [ ] Informe`, `- [ ] Subido al aula`, etc. (lo que hay que entregar). La web la crea al apuntar la fecha, marca las casillas y añade otras; es independiente de `## Plan semanal` (cuyas casillas llevan `[sem:: …]`). Los exámenes no la llevan. Si falta, la web la crea al añadir el primer entregable.
