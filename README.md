@@ -20,7 +20,7 @@ La web espera estar en `<vault>/DashBoardTelco/web/` y lee `<vault>/raw/` y `<va
 
 ```powershell
 cd C:\ruta\a\tu\Vault
-git clone https://github.com/<usuario>/DashBoardTelco.git DashBoardTelco
+git clone https://github.com/Deart722/DashBoardTelco.git DashBoardTelco
 cd DashBoardTelco\web\server
 node server.js
 ```
