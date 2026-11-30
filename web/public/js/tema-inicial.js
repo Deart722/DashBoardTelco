@@ -1,2 +1,2 @@
 // Aplica el tema guardado antes de pintar la página (evita el parpadeo claro→oscuro). Sin valor guardado o con «sistema», sigue al sistema.
-try { const t = localStorage.getItem("dbt.tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch { /* sin almacenamiento: tema del sistema */ }
+try { const t = localStorage.getItem("dbt.tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = (t === "light" || t === "dark" ? t : (m.media.includes("dark") ? "dark" : "light")) === "dark" ? "#171A21" : "#FFFFFF"; } catch { /* sin almacenamiento: tema del sistema */ }

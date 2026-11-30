@@ -38,7 +38,7 @@ function fila(x, temas) {
   const c = x.cuentas;
   const resumen = [c.definiciones + " definiciones", c.resultados + " resultados", c.ejercicios + " ejercicios", c.imagen ? c.imagen + " págs. con poco texto" : null].filter(Boolean).join(" · ");
   const nodo = el("div", { class: "pr-fila" + (listo ? "" : " pr-hecho") },
-    el("label", { class: "pr-nombre" }, usar, " ", el("b", {}, x.ruta.split("/").pop()), " ", el("span", { class: "tag" }, ESTADO[x.estado] || x.estado)),
+    el("label", { class: "pr-nombre" }, usar, " ", el("b", {}, x.ruta.split("/").pop()), " ", el("span", { class: "tag neutra" }, ESTADO[x.estado] || x.estado)),
     el("div", { class: "muted pr-ruta" }, x.ruta.split("/").slice(0, -1).join("/") + "/ · " + resumen),
     x.aviso ? el("p", { class: x.error ? "msg err" : "muted" }, (x.error ? "✘ " : "") + x.aviso) : null,
     p.aviso ? el("p", { class: "muted" }, p.aviso) : null,
@@ -72,7 +72,7 @@ export async function abrirProcesar(asignatura, datos, soloNuevos = false) {
   const temas = datos.temas.filter((t) => nombreDe(t.asignatura) === asignatura).sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
   const filas = v.archivos.map((x) => fila(x, temas));
   const pendientes = v.archivos.filter((x) => x.estado !== "procesado").length;
-  const filtro = el("button", { type: "button", class: "btn" }, soloNuevos ? "Ver todos los archivos" : "Ver solo lo nuevo");
+  const filtro = el("button", { type: "button", class: "btn-sec btn-peq" }, soloNuevos ? "Ver todos los archivos" : "Ver solo lo nuevo");
   filtro.addEventListener("click", () => abrirProcesar(asignatura, datos, !soloNuevos));
   const btn = el("button", { type: "button", class: "btn" }, "Procesar los marcados");
   // Estado y error en regiones vivas separadas: el estado es role=status y el error role=alert (WCAG 3.3.1, 4.1.3)
@@ -86,9 +86,9 @@ export async function abrirProcesar(asignatura, datos, soloNuevos = false) {
       for (const f of filas) { f.usar.setAttribute("aria-invalid", "true"); f.usar.setAttribute("aria-describedby", "pr-err"); f.usar.addEventListener("change", limpiarMarcas, { once: true }); }
       filas[0]?.usar.focus(); return;
     }
-    btn.disabled = true; okEl.replaceChildren(sinRol(msg("Procesando " + archivos.length + (archivos.length === 1 ? " archivo…" : " archivos…"))));
+    btn.disabled = true; btn.setAttribute("aria-busy", "true"); okEl.replaceChildren(sinRol(msg("Procesando " + archivos.length + (archivos.length === 1 ? " archivo…" : " archivos…"))));
     try { okEl.replaceChildren(sinRol(msg("✔ " + await enviarJSON("procesar", { asignatura, archivos }), "ok"))); btn.textContent = "Hecho"; }
-    catch (e) { okEl.replaceChildren(); errEl.replaceChildren(sinRol(msg("✘ " + e.message, "err"))); btn.disabled = false; }
+    catch (e) { okEl.replaceChildren(); errEl.replaceChildren(sinRol(msg("✘ " + e.message, "err"))); btn.disabled = false; btn.removeAttribute("aria-busy"); }
   });
   CUERPO.replaceChildren(el("div", {},
     el("p", { class: "dlg-sub muted" }, v.archivos.length + " archivos, " + pendientes + " sin procesar." + (soloNuevos ? " (" + (v.omitidos || 0) + " ya procesados, ocultos)" : ""), " ", filtro),

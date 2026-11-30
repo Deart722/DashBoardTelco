@@ -1,6 +1,6 @@
 // Vista Calendario: rejilla mensual (empieza en lunes) con las fechas de los 4 tipos y, opcionalmente, las tareas del plan semanal.
 // En móvil (≤ 560 px) la rejilla se muestra como lista por días (solo CSS).
-import { el, seccion } from "../lib/dom.js";
+import { el, seccion, ico } from "../lib/dom.js";
 import { nombreDe, ymd, aDate, lunesDe, sumaDias, mayus, textoPlan } from "../lib/formato.js";
 import { esFecha, nombreTipo, icono, leyenda } from "../lib/tipos.js";
 import { acciones } from "../editar.js";
@@ -28,7 +28,7 @@ function panelFecha(e, d, { color, punto }) {
   const archivos = e.recursos?.archivos || [];
   const peso = e.peso !== "" && e.peso != null && !isNaN(Number(e.peso)) ? Math.round(Number(e.peso) * 100) + " %" : "—";
   return el("div", { class: "cal-panel" },
-    el("div", { class: "cal-panel-cab" }, el("h3", {}, icono(e.tipo, color(a)), e.archivo), el("button", { type: "button", class: "cerrar", "aria-label": "Cerrar detalles", "data-cerrar": "" }, "×")),
+    el("div", { class: "cal-panel-cab" }, el("h3", {}, icono(e.tipo, color(a)), e.archivo), el("button", { type: "button", class: "cerrar", "aria-label": "Cerrar detalles", "data-cerrar": "" }, ico("x"))),
     el("dl", {},
       el("dt", {}, "Tipo"), el("dd", {}, nombreTipo(e.tipo)),
       el("dt", {}, "Asignatura"), el("dd", {}, punto(a), a || "—"),

@@ -6,14 +6,10 @@ import { prepararTemas } from "../lib/preparacion.js";
 import { esFecha, nombreTipo } from "../lib/tipos.js";
 import { hojaRepaso } from "../lib/hoja.js";
 
-// Selección actual: { tipo: "tema" | "fecha", clave }. La fijan los botones «Hoja de repaso» y el selector de la propia vista.
+// Selección actual: { tipo: "tema" | "fecha", clave }. La fijan la acción «Hoja de repaso» del menú «⋯» y el selector de la propia vista.
 let sel = null, soloFlojo = false;
-export function botonHoja(tipo, clave) {
-  const b = el("button", { type: "button", class: "btn-sec btn-peq" }, "Hoja de repaso");
-  b.setAttribute("aria-label", "Hoja de repaso de " + clave);
-  b.addEventListener("click", () => { sel = { tipo, clave }; location.hash = "#/hoja"; });
-  return b;
-}
+// Acción «Hoja de repaso» del menú «⋯» de las tarjetas de fechas y de temas
+export const itemHoja = (tipo, clave) => ({ texto: "Hoja de repaso", accion: () => { sel = { tipo, clave }; location.hash = "#/hoja"; } });
 
 const citaTxt = (i) => (i.pag ? " (" + i.origen + ", pág. " + i.pag + ")" : "");
 const itemLi = (i) => el("li", {}, i.nombre ? el("b", {}, i.nombre + ": ") : null, i.texto, i.pag ? el("span", { class: "hoja-cita" }, citaTxt(i)) : null);
@@ -23,7 +19,7 @@ function bloques(h) {
   return el("div", { class: "hoja-cuerpo" }, h.secciones.map((s) => {
     const defs = s.fichas.flatMap((f) => f.definiciones), res = s.fichas.flatMap((f) => f.resultados);
     return el("article", { class: "hoja-tema" },
-      el("h3", {}, s.tema, s.flojo ? el("span", { class: "tag" }, "⚠ flojo") : null),
+      el("h3", {}, s.tema, s.flojo ? el("span", { class: "tag atencion" }, "⚠ flojo") : null),
       !s.fichas.length ? el("p", { class: "muted" }, "Este tema no tiene fichas: usa «Procesar archivos» en Asignaturas y temas.")
         : !defs.length && !res.length ? el("p", { class: "muted" }, "Las fichas de este tema no tienen definiciones ni resultados.")
         : [defs.length ? el("div", {}, el("h4", {}, "Definiciones"), el("ul", {}, defs.map(itemLi))) : null,

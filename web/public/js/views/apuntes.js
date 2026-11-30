@@ -6,7 +6,7 @@ import { enviarJSON, leerFicha, leerRaw } from "../lib/api.js";
 import { prepararTemas, abiertasPorDefecto } from "../lib/preparacion.js";
 import { acciones, botonQuitar } from "../editar.js";
 import { botonSimulacroTema } from "./simulacro.js";
-import { botonHoja } from "./hoja.js";
+import { itemHoja } from "./hoja.js";
 import { encargoPreguntas } from "../lib/encargo.js";
 import { avisosNumeracion } from "../lib/temas.js";
 import { abrirProcesar } from "../procesar.js";
@@ -85,10 +85,10 @@ function tarjetaTema(p, d, hoy) {
   const preguntas = p.lista.length ? el("ul", { class: "ap-check" }, p.lista.map((q) => {
     const ok = Number(q.intervalo) > 1, toca = q.proximo_repaso && q.proximo_repaso <= hoy;
     return el("li", {}, el("span", { class: "ap-box" + (ok ? "" : " no"), "aria-hidden": "true" }, ok ? "✔" : "·"),
-      el("span", {}, el("span", { class: "vh" }, ok ? "Acertada: " : "Fallada o sin acertar: "), el("a", { href: uri(d.vault, "DashBoardTelco/repaso/" + q.archivo) }, q.texto || q.archivo), toca ? el("span", { class: "tag" }, "toca repasar") : null, " ", acciones("repaso", q)));
+      el("span", {}, el("span", { class: "vh" }, ok ? "Acertada: " : "Fallada o sin acertar: "), el("a", { href: uri(d.vault, "DashBoardTelco/repaso/" + q.archivo) }, q.texto || q.archivo), toca ? el("span", { class: "tag atencion" }, "toca repasar") : null, " ", acciones("repaso", q)));
   })) : el("p", { class: "muted" }, "Sin preguntas");
   return el("div", { class: "ap-tema" },
-    el("div", { class: "ap-cab" }, el("b", {}, el("a", { href: uri(d.vault, "DashBoardTelco/temas/" + t.archivo) }, (Number.isInteger(t.numero) ? t.numero + ". " : "") + t.archivo)), t.flojo ? el("span", { class: "tag" }, "⚠ flojo") : null, el("span", { class: "muted ap-pct" }, "Preparación " + pct(p.pct)), botonSimulacroTema(t, d, { hoy }), botonHoja("tema", t.archivo), acciones("temas", t)),
+    el("div", { class: "ap-cab" }, el("b", {}, el("a", { href: uri(d.vault, "DashBoardTelco/temas/" + t.archivo) }, (Number.isInteger(t.numero) ? t.numero + ". " : "") + t.archivo)), t.flojo ? el("span", { class: "tag atencion" }, "⚠ flojo") : null, el("span", { class: "muted ap-pct" }, "Preparación " + pct(p.pct)), botonSimulacroTema(t, d, { hoy }), acciones("temas", t, [itemHoja("tema", t.archivo)])),
     el("div", { class: "ap-cols" },
       bloque("Apuntes", p.apuntes.length ? String(p.apuntesOk.length) : "", apuntes),
       bloque("Ejercicios", p.ejercicios.length ? p.hechos + "/" + p.ejercicios.length + " hechos" : "", ejercicios),
@@ -181,7 +181,7 @@ export default function apuntes(d, { hoy, punto }) {
     asigs.length ? temasPorAsig.map(([a, ts]) => {
       if (!asigVistas.has(a)) { asigVistas.add(a); if (abrir.includes(a)) asigAbiertas.add(a); }
       return perezoso(el("details", { class: "asig", "data-clave": a },
-        el("summary", {}, punto(a), a, asigs.find((x) => x.archivo === a).estado === "archivada" ? el("span", { class: "tag" }, "archivada") : null, el("span", { class: "contador" }, ts.length + (ts.length === 1 ? " tema" : " temas")))),
+        el("summary", {}, punto(a), a, asigs.find((x) => x.archivo === a).estado === "archivada" ? el("span", { class: "tag neutra" }, "archivada") : null, el("span", { class: "contador" }, ts.length + (ts.length === 1 ? " tema" : " temas")))),
         () => [barraAsignatura(a, ts, d), ts.length ? ts.map((t) => tarjetaTema(porTema.get(t.archivo), d, hoy)) : el("p", { class: "muted ap-vacio" }, "Sin temas.", el("button", { type: "button", class: "btn-sec", "data-abrir": "temas" }, "Crear temas"), " También puedes usar «Procesar archivos».")], asigAbiertas, a);
     }) : vacio("Cuando crees asignaturas verás aquí sus temas, apuntes, ejercicios y preguntas."),
     huerfanos(d, asigs, porTema, hoy),
@@ -194,7 +194,7 @@ function barraAsignatura(a, ts, d) {
   btn.addEventListener("click", () => abrirProcesar(a, d));
   const { huecos, repetidos } = avisosNumeracion(ts);
   const avisos = [huecos.length ? "Falta" + (huecos.length === 1 ? " el tema " : "n los temas ") + huecos.join(", ") : "", repetidos.length ? "Número repetido: " + repetidos.join(", ") : ""].filter(Boolean);
-  return el("div", { class: "ap-barra" }, btn, avisos.length ? el("span", { class: "tag" }, "⚠ " + avisos.join(" · ")) : null);
+  return el("div", { class: "ap-barra" }, btn, avisos.length ? el("span", { class: "tag atencion" }, "⚠ " + avisos.join(" · ")) : null);
 }
 
 // Temas cuya asignatura no existe (p. ej. se eliminó): se muestran para poder editarlos o eliminarlos

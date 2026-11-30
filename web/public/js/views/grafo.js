@@ -3,7 +3,7 @@
 import { el, seccion } from "../lib/dom.js";
 import { calcular } from "../lib/grafo-worker.js";
 
-const ALTO = 560;
+const ALTO = 560; // alto por defecto; el real lo manda el CSS (en móvil cambia): ver alto()
 const UMBRAL = 500; // más nodos visibles que esto: por defecto se muestra solo una parte (ver «limitar»)
 const INLINE = 150; // hasta aquí el layout se calcula sin worker
 const MOVIL = matchMedia("(max-width: 760px)"); // en móvil: filtros plegados, lienzo alto y etiqueta solo del nodo elegido
@@ -47,13 +47,18 @@ function calcularLayout(lista, muelles, semilla, listo) {
   } catch { worker = null; sincrono(); }
 }
 
+// Alto real del lienzo en píxeles CSS (el CSS lo cambia en pantallas estrechas); ALTO mientras no tenga medida
+const alto = () => canvas.clientHeight || ALTO;
+// Posición del puntero dentro del área de dibujo (sin el borde de 1 px)
+const posicion = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left - canvas.clientLeft, e.clientY - r.top - canvas.clientTop]; };
+
 function encuadrar() {
   // Con el lienzo aún sin ancho útil (oculto o recién insertado) la escala saldría negativa: se espera al ResizeObserver
   if (!visibles.length || canvas.clientWidth < 120) return;
   vista.tocada = false;
   const xs = visibles.map((v) => v.x), ys = visibles.map((v) => v.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const w = canvas.clientWidth, h = ALTO, m = 40;
+  const w = canvas.clientWidth, h = alto(), m = 40;
   vista.escala = Math.min(2, (w - 2 * m) / Math.max(1, maxX - minX), (h - 2 * m) / Math.max(1, maxY - minY));
   vista.x = w / 2 - ((minX + maxX) / 2) * vista.escala;
   vista.y = h / 2 - ((minY + maxY) / 2) * vista.escala;
@@ -64,10 +69,11 @@ const radio = (v) => 4 + Math.min(8, Math.sqrt(vecinos.get(v.id)?.size || 0) * 1
 function dibujar() {
   if (!ctx) return;
   const css = getComputedStyle(document.documentElement);
-  const w = canvas.clientWidth, dpr = window.devicePixelRatio || 1;
-  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(ALTO * dpr); }
+  const w = canvas.clientWidth, h = alto(), dpr = window.devicePixelRatio || 1;
+  // El búfer sigue al tamaño real: si cambia el ancho o el alto se redimensiona, para no estirar el dibujo
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, ALTO);
+  ctx.clearRect(0, 0, w, h);
   ctx.save();
   ctx.translate(vista.x, vista.y); ctx.scale(vista.escala, vista.escala);
   const foco = encima || seleccionado;
@@ -93,7 +99,7 @@ function dibujar() {
     ctx.lineWidth = (v === seleccionado ? 3 : 1.5) / vista.escala; ctx.strokeStyle = v === seleccionado ? tinta : fondo; ctx.stroke();
   }
   // Etiquetas: las del foco y sus vecinos, las que coinciden con la búsqueda, las más conectadas y, con zoom, todas
-  ctx.font = 12 / vista.escala + "px 'IBM Plex Sans', system-ui, sans-serif";
+  ctx.font = 12 / vista.escala + "px Inter, system-ui, sans-serif";
   ctx.textBaseline = "middle"; ctx.lineJoin = "round";
   for (const v of visibles) {
     const grado = vecinos.get(v.id)?.size || 0;
@@ -157,7 +163,7 @@ function pintarLista() {
 // Mover y hacer zoom sin ratón (alternativa a arrastrar y a la rueda)
 function moverVista(dx, dy) { vista.x += dx; vista.y += dy; vista.tocada = true; dibujar(); }
 function zoomVista(f) {
-  const px = canvas.clientWidth / 2, py = ALTO / 2, nueva = Math.min(8, Math.max(0.1, vista.escala * f));
+  const px = canvas.clientWidth / 2, py = alto() / 2, nueva = Math.min(8, Math.max(0.1, vista.escala * f));
   vista.x = px - ((px - vista.x) * nueva) / vista.escala; vista.y = py - ((py - vista.y) * nueva) / vista.escala; vista.escala = nueva; vista.tocada = true;
   dibujar();
 }
@@ -180,7 +186,7 @@ function construirNav() {
 function seleccionar(v, centrar) {
   seleccionado = v;
   if (selLista) { selLista.value = v ? v.id : ""; if (!v || selLista.value !== v.id) selLista.selectedIndex = -1; }
-  if (v && centrar) { vista.x = canvas.clientWidth / 2 - v.x * vista.escala; vista.y = ALTO / 2 - v.y * vista.escala; }
+  if (v && centrar) { vista.x = canvas.clientWidth / 2 - v.x * vista.escala; vista.y = alto() / 2 - v.y * vista.escala; }
   pintarPanel(); dibujar();
 }
 
@@ -300,26 +306,24 @@ function construir() {
   let arrastre = null;
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    const [px, py] = posicion(e);
     const f = Math.exp(-e.deltaY * 0.0015), nueva = Math.min(8, Math.max(0.1, vista.escala * f));
     vista.x = px - ((px - vista.x) * nueva) / vista.escala; vista.y = py - ((py - vista.y) * nueva) / vista.escala; vista.escala = nueva; vista.tocada = true;
     dibujar();
   }, { passive: false });
   canvas.addEventListener("pointerdown", (e) => { arrastre = { x: e.clientX, y: e.clientY, vx: vista.x, vy: vista.y, movido: false }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
-    const r = canvas.getBoundingClientRect();
     if (arrastre) {
       const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) arrastre.movido = true;
       if (arrastre.movido) { vista.x = arrastre.vx + dx; vista.y = arrastre.vy + dy; vista.tocada = true; dibujar(); }
       return;
     }
-    const v = nodoEn(e.clientX - r.left, e.clientY - r.top);
+    const v = nodoEn(...posicion(e));
     if (v !== encima) { encima = v; canvas.style.cursor = v ? "pointer" : "grab"; dibujar(); }
   });
   canvas.addEventListener("pointerup", (e) => {
-    const r = canvas.getBoundingClientRect();
-    if (arrastre && !arrastre.movido) seleccionar(nodoEn(e.clientX - r.left, e.clientY - r.top), false);
+    if (arrastre && !arrastre.movido) seleccionar(nodoEn(...posicion(e)), false);
     arrastre = null;
   });
   canvas.addEventListener("pointerleave", () => { if (encima) { encima = null; dibujar(); } });
@@ -328,6 +332,7 @@ function construir() {
   // Si cambia el ancho y no has movido la vista, se vuelve a encuadrar todo el grafo
   new ResizeObserver(() => { if (!vista.tocada) encuadrar(); dibujar(); }).observe(canvas);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dibujar);
+  document.fonts?.ready.then(dibujar); // las etiquetas usan Inter: se redibuja cuando la fuente está cargada
   window.addEventListener("dbt:grafo", () => cargarGrafo(true));
 
   // Los controles van plegados bajo «Filtros» en móvil (para que el lienzo suba a la primera pantalla) y abiertos en escritorio

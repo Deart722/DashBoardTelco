@@ -12,7 +12,7 @@ export default function cargaSemanasVista(d, { hoy, color }) {
   const lista = el("ol", { class: "cs-lista" }, semanas.map((s) => el("li", { class: "cs-sem" + (s.pico ? " pico" : ""), "data-clave": s.lunes },
     el("div", { class: "cs-cab" },
       el("b", {}, (s.actual ? "Esta semana" : "Semana del " + corta(s.lunes)) + (s.actual ? " (" + corta(s.lunes) + ")" : "")),
-      s.pico ? el("span", { class: "tag cs-tag" }, "⚠ " + s.aviso) : null),
+      s.pico ? el("span", { class: "tag atencion cs-tag" }, "⚠ " + s.aviso) : null),
     s.fechas.length ? el("ul", { class: "cs-fechas" }, s.fechas.map((e) => { const a = nombreDe(e.asignatura); return el("li", {}, icono(e.tipo, color(a)), el("span", {}, corta(e.fecha) + (e.hora ? " " + e.hora : "") + " · " + nombreTipo(e.tipo) + " de " + (a || e.archivo))); })) : el("p", { class: "muted cs-libre" }, "Sin fechas."),
     el("p", { class: "cs-meta muted" },
       el("span", {}, s.fechas.length ? "Peso: " + Math.round(s.peso * 100) + " %" + (s.sinPeso ? " (" + s.sinPeso + " sin peso)" : "") : "Peso: 0 %"),

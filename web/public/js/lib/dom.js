@@ -50,11 +50,22 @@ export function tip(nodo, lineas, { decorativo = false } = {}) {
 // Aviso flotante breve (sobrevive a que la vista se repinte tras guardar)
 let avisoEl = null, avisoT = null;
 export function aviso(texto, error = false) {
-  if (!avisoEl) { avisoEl = el("div", { class: "toast", role: "status", "aria-live": "polite" }); document.body.append(avisoEl); }
+  if (!avisoEl) { avisoEl = el("div", { class: "toast", role: "status", "aria-live": "polite", popover: "manual" }); document.body.append(avisoEl); }
   avisoEl.className = "toast" + (error ? " err" : "");
   avisoEl.textContent = (error ? "✘ " : "✔ ") + texto;
-  avisoEl.hidden = false;
-  clearTimeout(avisoT); avisoT = setTimeout(() => { avisoEl.hidden = true; }, error ? 9000 : 5000);
+  mostrarFlotante(avisoEl);
+  clearTimeout(avisoT); avisoT = setTimeout(() => ocultarFlotante(avisoEl), error ? 9000 : 5000);
+}
+
+// Avisos flotantes (popover manual): en la capa superior, así que se ven también encima de un <dialog> modal.
+// Volver a mostrarlo lo sube por encima de un diálogo abierto después; sin soporte de popover queda el atributo hidden.
+export function mostrarFlotante(nodo) {
+  nodo.hidden = false;
+  try { if (nodo.matches(":popover-open")) nodo.hidePopover(); nodo.showPopover(); } catch { /* sin popover: basta con hidden */ }
+}
+export function ocultarFlotante(nodo) {
+  nodo.hidden = true;
+  try { nodo.hidePopover(); } catch { /* ya estaba oculto o no hay popover */ }
 }
 
 // Icono de vendor/lucide/iconos.svg (decorativo: el texto o el aria-label del botón dice qué hace)

@@ -6,8 +6,8 @@ import { esFecha, nombreTipo, icono, leyenda } from "../lib/tipos.js";
 import { comprobarArchivos, subirArchivos } from "../anadir.js";
 import { acciones, botonQuitar, marcarHecha } from "../editar.js";
 import { botonSimulacroFecha } from "./simulacro.js";
-import { botonExamenAntiguo } from "./examen-antiguo.js";
-import { botonHoja } from "./hoja.js";
+import { itemExamenAntiguo } from "./examen-antiguo.js";
+import { itemHoja } from "./hoja.js";
 import { bloqueEntregables } from "./entregables.js";
 import { previosDeFecha } from "../lib/examenes-previos.js";
 
@@ -35,7 +35,7 @@ const nombreRecurso = (r) => r.nombre.split("/").pop().replace(/\.md$/i, "");
 function detalleTemas(ts, vault) {
   if (!ts.length) return el("p", { class: "muted ex-nota" }, "Sin temas asociados: se mide por el plan semanal.");
   return tabla(["Tema", "Apuntes", "Ejercicios hechos", "Preguntas acertadas", "Preparación"], ts.map((t) => [
-    el("span", {}, t.falta ? el("span", { class: "muted" }, t.tema.archivo + " (no existe)") : el("a", { href: uri(vault, "DashBoardTelco/temas/" + t.tema.archivo) }, t.tema.archivo), t.flojo ? el("span", { class: "tag" }, "⚠ flojo") : null),
+    el("span", {}, t.falta ? el("span", { class: "muted" }, t.tema.archivo + " (no existe)") : el("a", { href: uri(vault, "DashBoardTelco/temas/" + t.tema.archivo) }, t.tema.archivo), t.flojo ? el("span", { class: "tag atencion" }, "⚠ flojo") : null),
     t.apuntesOk.length ? t.apuntesOk.map(nombreRecurso).join(", ") : el("span", { class: "ex-falta" }, "Pendiente"),
     t.ejercicios.length ? t.hechos + " de " + t.ejercicios.length : el("span", { class: "ex-falta" }, "Sin ejercicios"),
     t.preguntas ? t.acertadas + " de " + t.preguntas + (t.vencidas ? " · " + t.vencidas + " por repasar" : "") : el("span", { class: "ex-falta" }, "Sin preguntas"),
@@ -83,7 +83,7 @@ export default function examenes(d, { hoy, dias, color, punto }) {
         diaBloque(e.fecha),
         el("div", { class: "ex-tit" }, el("h3", {}, icono(e.tipo, color(a)), el("a", { href: uri(d.vault, "DashBoardTelco/examenes/" + e.archivo), title: e.archivo }, nombreCorto(e, a))),
           el("p", { class: "ex-meta" }, punto(a), el("span", {}, (a || "Sin asignatura") + " · " + nombreTipo(e.tipo) + " · " + new Date(e.fecha + "T00:00:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) + (e.hora ? " a las " + e.hora : "") + (peso ? " · " + peso : "") + (e.estado && e.estado !== "pendiente" ? " · " + e.estado : "")))),
-        el("div", { class: "ex-der" }, cuentaAtras(n), botonSimulacroFecha(e, d, { hoy }), a ? botonExamenAntiguo(a, d) : null, botonHoja("fecha", e.archivo), acciones("examenes", e, e.estado === "pendiente" ? [{ texto: "Marcar como hecha", accion: () => marcarHecha(e) }] : []))),
+        el("div", { class: "ex-der" }, cuentaAtras(n), botonSimulacroFecha(e, d, { hoy }), acciones("examenes", e, [...(e.estado === "pendiente" ? [{ texto: "Marcar como hecha", accion: () => marcarHecha(e) }] : []), ...(a ? [itemExamenAntiguo(a, d)] : []), itemHoja("fecha", e.archivo)]))),
       p == null ? null : el("div", { class: "ex-prep" },
         el("span", { class: "ex-etq" }, "Preparación"), barra(p, color(a), [a, "Preparación: " + pctTxt(p), "Por tema: 1/3 apuntes, 1/3 ejercicios hechos, 1/3 preguntas acertadas"]), el("b", {}, pctTxt(p))),
       plan.length ? el("div", { class: "ex-prep" }, el("span", { class: "ex-etq" }, "Plan semanal"), barra(hechas / plan.length, "var(--ink2)"), el("b", {}, hechas + "/" + plan.length)) : null,
@@ -107,7 +107,7 @@ export default function examenes(d, { hoy, dias, color, punto }) {
     ayuda("Preparación de cada tema, a partes iguales: tener apuntes, ejercicios hechos y preguntas de repaso acertadas la última vez. Una fecha sin temas se mide por su plan semanal. El detalle de cada tema está en Asignaturas y temas."),
     leyenda(),
     proximos.length ? el("div", { class: "ex-lista" }, proximos.map(tarjeta)) : vacio(["No hay exámenes, entregas, prácticas ni laboratorios pendientes.", el("button", { type: "button", class: "btn-sec", "data-abrir": "examen" }, "Apuntar fecha")]),
-    el("h3", {}, "Preparación por asignatura"),
+    el("h3", { class: "sec-h3" }, "Preparación por asignatura"),
     filas.length ? el("div", {}, filas) : vacio("No hay asignaturas cursando."),
     resto.length ? el("details", { class: "tabla" }, el("summary", {}, "Pasados o terminados (" + resto.length + ")"),
       tabla(["Fecha", "Tipo", "Nombre", "Asignatura", "Estado", ""], resto.map((e) => [corta(e.fecha) + " " + e.fecha.slice(0, 4), el("span", {}, icono(e.tipo), nombreTipo(e.tipo)), e.archivo, nombreDe(e.asignatura), e.estado || "", acciones("examenes", e)]))) : null);

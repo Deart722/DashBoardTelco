@@ -44,10 +44,10 @@ export default function horas(d, { hoy, lunes, domingo, nombres, color, punto, a
   return seccion("horas", "Horas de estudio", "Esta semana: " + fmt(totR) + (totP ? " de " + fmt(totP) + " h planificadas" : " h"),
     carga(d, hoy, totR),
     filasA.length ? el("div", {}, filasHoras, el("p", { class: "nota-pie" }, "La barra son las horas reales; la marca vertical, las planificadas.")) : vacio(["Todavía no hay asignaturas cursando ni sesiones.", el("button", { type: "button", class: "btn-sec", "data-abrir": "asignatura" }, "Crear asignatura")]),
-    el("h3", {}, "Sesiones de esta semana"),
+    el("h3", { class: "sec-h3" }, "Sesiones de esta semana"),
     sesionesSemana.length ? el("ul", { class: "ses-lista" }, sesionesSemana.map((s) => el("li", {}, el("span", {}, corta(s.fecha)), el("span", {}, punto(nombreDe(s.asignatura)), nombreDe(s.asignatura)), nombreDe(s.tema) ? el("span", { class: "muted" }, nombreDe(s.tema)) : null, el("span", {}, (Number(s.minutos) || 0) + " min"), acciones("sesiones", s))))
       : el("p", { class: "muted" }, "Sin sesiones esta semana.", el("button", { type: "button", class: "btn-sec", "data-abrir": "sesion" }, "Apuntar sesión")),
-    el("h3", {}, "Últimas 8 semanas"),
+    el("h3", { class: "sec-h3" }, "Últimas 8 semanas"),
     usadas.length ? el("div", {}, columnas, el("div", { class: "ejex" }, semanas.map((l) => el("span", {}, corta(l)))), el("div", { class: "ley" }, usadas.map((n) => el("span", {}, punto(n), n))),
       el("details", { class: "tabla" }, el("summary", {}, "Ver como tabla"), tabla(["Semana del", ...usadas, "Total"], semanas.map((l) => [corta(l), ...usadas.map((n) => porSem[l][n] ? fmt(porSem[l][n]) : "–"), fmt(Object.values(porSem[l]).reduce((x, y) => x + y, 0))]), false, "Horas por semana y asignatura"))) : vacio("Sin sesiones en las últimas 8 semanas."));
 }

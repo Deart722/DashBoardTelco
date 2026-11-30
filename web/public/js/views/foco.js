@@ -1,7 +1,8 @@
 // Bloque de foco (vista Hoy): un tema, una duración y una cuenta atrás sin interrupciones. El estado vive en js/lib/foco.js (localStorage).
 // Al terminar propone «Registrar sesión»: abre «+ Añadir» → Sesión con la asignatura, el tema y los minutos ya puestos.
 import { el, seccion, aviso, ayuda, ico } from "../lib/dom.js";
-import { nombreDe } from "../lib/formato.js";
+import { nombreDe, corta } from "../lib/formato.js";
+import { esFecha } from "../lib/tipos.js";
 import { estado, guardarConfig, iniciar, cerrar, fmt, bloquesHoy, MIN_DEF, MIN_MAX } from "../lib/foco.js";
 import { abrirAnadir } from "../anadir.js";
 import { enviarJSON } from "../lib/api.js";
@@ -10,9 +11,16 @@ import { sesionDeFoco } from "../lib/u12.js";
 let repintar = null; // actualiza la tarjeta que hay en pantalla (solo hay una)
 window.addEventListener("dbt:foco", () => repintar && repintar());
 
-export default function foco(d) {
+export default function foco(d, ctx = {}) {
+  // Primero las asignaturas con la fecha pendiente más próxima (su grupo lo indica); después, el resto por orden alfabético
+  const proxima = new Map();
+  for (const e of d.examenes) {
+    const a = nombreDe(e.asignatura);
+    if (a && esFecha(e) && e.estado === "pendiente" && e.fecha >= (ctx.hoy || "") && (!proxima.has(a) || e.fecha < proxima.get(a))) proxima.set(a, e.fecha);
+  }
+  const orden = (a, b) => (proxima.has(b) ? 1 : 0) - (proxima.has(a) ? 1 : 0) || (proxima.get(a) || "").localeCompare(proxima.get(b) || "") || a.localeCompare(b, "es");
   const temas = d.temas.map((t) => ({ asig: nombreDe(t.asignatura), tema: t.archivo, n: t.numero || 0 })).filter((t) => t.asig)
-    .sort((a, b) => a.asig.localeCompare(b.asig, "es") || a.n - b.n);
+    .sort((a, b) => orden(a.asig, b.asig) || a.n - b.n);
   const cont = el("div", { class: "foco" });
   const sec = seccion("foco", "Bloque de foco", "", cont,
     ayuda("Elige un tema y una duración (25 min por defecto) y pulsa Iniciar: la cuenta atrás sigue aunque recargues la página o cambies de pestaña. Al acabar suena un pitido corto y se avisa aquí y en el título de la pestaña; después puedes registrar la sesión con ese tema y esa duración. Tras cada bloque terminado hay una pausa obligatoria (5 min; 15 min cada 4 bloques del día) y no se puede empezar otro hasta que acabe; un bloque cancelado no cuenta. Todo se guarda solo en este navegador."));
@@ -21,7 +29,9 @@ export default function foco(d) {
   function formulario(e) {
     if (!temas.length) return el("p", { class: "vacio" }, "Añade temas a una asignatura para poder enfocarte en uno.");
     const sel = el("select", { required: "" }, el("option", { value: "" }, "Elige un tema…"));
-    for (const a of [...new Set(temas.map((t) => t.asig))]) sel.append(el("optgroup", { label: a }, temas.map((t, i) => t.asig === a ? el("option", { value: String(i) }, t.tema) : null)));
+    // Dentro de cada grupo solo el tema (la asignatura ya la da el grupo); el valor sigue siendo la posición en `temas`
+    const quitar = (a, t) => { const p = a + " - "; return t.startsWith(p) && t.length > p.length ? t.slice(p.length) : t; };
+    for (const a of [...new Set(temas.map((t) => t.asig))]) sel.append(el("optgroup", { label: a + (proxima.has(a) ? " · próxima fecha " + corta(proxima.get(a)) : "") }, temas.map((t, i) => t.asig === a ? el("option", { value: String(i) }, quitar(a, t.tema)) : null)));
     const i0 = temas.findIndex((t) => t.asig === e.asig && t.tema === e.tema);
     if (i0 >= 0) sel.value = String(i0);
     const min = el("input", { type: "number", min: "1", max: String(MIN_MAX), step: "1", inputmode: "numeric", value: String(e.min || MIN_DEF) });

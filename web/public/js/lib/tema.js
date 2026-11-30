@@ -7,7 +7,13 @@ const OPCIONES = [["light", "Claro"], ["dark", "Oscuro"], ["system", "Sistema"]]
 const leer = () => { try { const t = localStorage.getItem(CLAVE); return t === "light" || t === "dark" ? t : "system"; } catch { return "system"; } };
 const guardar = (t) => { try { if (t === "system") localStorage.removeItem(CLAVE); else localStorage.setItem(CLAVE, t); } catch { /* sin almacenamiento: vale para esta página */ } };
 
+// Color de la barra del navegador (meta theme-color): el del tema elegido, o el del sistema si no hay elección
+const BARRA = { light: "#FFFFFF", dark: "#171A21" };
+function colorBarra(t) {
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = BARRA[t === "system" ? (m.media.includes("dark") ? "dark" : "light") : t];
+}
 function aplicar(t) {
+  colorBarra(t);
   if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
   for (const b of document.querySelectorAll("[data-tema]")) b.setAttribute("aria-pressed", String(b.dataset.tema === t));
 }

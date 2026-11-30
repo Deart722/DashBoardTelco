@@ -1,6 +1,6 @@
 // Examen antiguo: un examen real de otros años de raw/ con sus páginas originales (pdf.js), cuenta atrás, la solución tapada
 // si el PDF la trae (lib/tapar.js) y, al terminar, la solución y las casillas de los ejercicios de su ficha. Sin IA ni tokens.
-import { el, aviso } from "../lib/dom.js";
+import { el, aviso, ico } from "../lib/dom.js";
 import { ymd, strip } from "../lib/formato.js";
 import { enviarJSON, leerRaw, leerFicha } from "../lib/api.js";
 import { candidatos, proponer, solucionDe } from "../lib/examen-antiguo.js";
@@ -25,7 +25,7 @@ function dialogo() {
 }
 
 function pintar(titulo, ...contenido) {
-  const cerrar = el("button", { type: "button", class: "cerrar", "aria-label": "Cerrar" }, "✕");
+  const cerrar = el("button", { type: "button", class: "cerrar", "aria-label": "Cerrar" }, ico("x"));
   cerrar.addEventListener("click", () => dlg.close());
   dlg.replaceChildren(el("div", { class: "dlg-in" }, el("div", { class: "dlg-cab" }, el("h2", { id: "ea-titulo" }, titulo), cerrar), ...contenido));
 }
@@ -176,6 +176,8 @@ function casilla(f, e) {
 }
 
 // Botón para abrir el cuadro: «Examen antiguo» (elige el examen) o «Hacerlo» (uno concreto)
+// Acción de menú «⋯» (tarjetas de fechas): elige el examen igual que el botón
+export const itemExamenAntiguo = (asignatura, d) => ({ texto: "Examen antiguo", accion: () => abrirExamenAntiguo({ asignatura }, d) });
 export function botonExamenAntiguo(asignatura, d, ruta) {
   const b = el("button", { type: "button", class: "btn-sec btn-peq ea-btn" }, ruta ? "Hacerlo" : "Examen antiguo");
   b.addEventListener("click", () => abrirExamenAntiguo({ asignatura, ruta }, d));

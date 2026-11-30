@@ -91,7 +91,7 @@ function responder(p, registrar) {
 
 const meta = (p, { temaPor, punto }) => {
   const a = nombreDe(p.asignatura), t = nombreDe(p.tema);
-  return el("div", { class: "meta" }, el("span", {}, punto(a), a), el("span", {}, t), temaPor[t]?.flojo ? el("span", { class: "tag" }, "⚠ tema flojo") : null, p.ultimo === "fallo" ? el("span", { class: "tag" }, "falló la última vez") : null, Number(p.fallos) >= 2 ? el("span", { class: "tag" }, "falló " + Number(p.fallos) + " veces") : null, el("span", {}, "Origen: " + nombreDe(p.origen)), acciones("repaso", p));
+  return el("div", { class: "meta" }, el("span", {}, punto(a), a), el("span", {}, t), temaPor[t]?.flojo ? el("span", { class: "tag atencion" }, "⚠ tema flojo") : null, p.ultimo === "fallo" ? el("span", { class: "tag" }, "falló la última vez") : null, Number(p.fallos) >= 2 ? el("span", { class: "tag" }, "falló " + Number(p.fallos) + " veces") : null, el("span", {}, "Origen: " + nombreDe(p.origen)), acciones("repaso", p));
 };
 
 // Una pregunta cada vez: «n de N», «Ver respuesta» y después «Acerté» / «Fallé» (los mismos botones y el mismo endpoint que la lista)

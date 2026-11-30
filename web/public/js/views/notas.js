@@ -28,7 +28,7 @@ function situacion(e) {
 function bloqueAsignatura(a, e, punto, nombre) {
   const sin = condiciones(a).c, definidas = ["examen", "practicas"].some((k) => sin[k].peso !== null || sin[k].minima !== null);
   const cuerpo = [];
-  if (e.situacion === "sin-datos") cuerpo.push(el("p", { class: "muted" }, "Aún no hay calificaciones de esta asignatura."));
+  if (e.situacion === "sin-datos") cuerpo.push(el("p", { class: "muted" }, "Sin calificaciones todavía."));
   else if (!e.calculable) cuerpo.push(el("p", { class: "nota-falta" }, "No se puede calcular todavía. Falta:"), el("ul", {}, e.faltan.map((x) => el("li", {}, x))));
   else {
     cuerpo.push(...situacion(e).map((x) => el("p", { class: "nota-linea" }, x)));
@@ -36,14 +36,14 @@ function bloqueAsignatura(a, e, punto, nombre) {
     if (e.escenarios.length) cuerpo.push(el("details", { class: "nota-esc" }, el("summary", {}, "Escenarios: si saco X en lo que queda"),
       tabla(["Si saco…", "Nota final", "¿Apruebo?"], e.escenarios.map((s) => [dec(s.nota), dec(s.final), s.aprueba ? "✔ Sí" : "✘ No: " + s.motivo]), false, "Escenarios de " + nombre)));
   }
-  if (!definidas) cuerpo.push(el("p", { class: "muted nota-linea" }, "Sin nota mínima ni pesos por bloque: edita la asignatura si la guía docente los pide."));
-  return el("div", { class: "nota-asig", "data-clave": nombre }, el("h4", { class: "con-punto" }, punto(nombre), nombre), cuerpo);
+  if (!definidas && e.situacion !== "sin-datos") cuerpo.push(el("p", { class: "muted nota-linea" }, "Sin nota mínima ni pesos por bloque: edita la asignatura si la guía docente los pide."));
+  return el("div", { class: "nota-asig" + (e.situacion === "sin-datos" ? " sin-datos" : ""), "data-clave": nombre }, el("h4", { class: "con-punto" }, punto(nombre), nombre), cuerpo);
 }
 
 function notaPorAsignatura(d, punto, hoy) {
   const asigs = d.asignaturas.filter((a) => a.tipo === "asignatura" && (a.estado === "cursando" || d.notas.some((n) => n.tipo === "calificacion" && nombreDe(n.asignatura) === a.archivo)));
   if (!asigs.length) return null;
-  return el("div", { class: "nota-por-asig" }, el("h3", {}, "Nota por asignatura"),
+  return el("div", { class: "nota-por-asig" }, el("h3", { class: "sec-h3" }, "Nota por asignatura"),
     asigs.sort((x, y) => x.archivo.localeCompare(y.archivo, "es")).map((a) => bloqueAsignatura(a, estadoNota(a, d.notas, d.examenes, hoy), punto, a.archivo)));
 }
 
@@ -58,6 +58,6 @@ export default function notas(d, { color, punto, hoy }) {
       return el("div", { class: "nota" }, el("div", { class: "a" }, punto(a), el("span", {}, a)), el("div", { class: "p" }, (n.prueba || "") + " · " + (n.fecha ? corta(String(n.fecha)) : ""), flojosDe(n)), pista, el("div", { class: "v" }, isNaN(v) ? "–" : fmt(v) + "/" + fmt(max)), acciones("notas", n));
     })) : vacio(["Aún no hay calificaciones.", el("button", { type: "button", class: "btn-sec", "data-abrir": "calificacion" }, "Apuntar calificación")]),
     notaPorAsignatura(d, punto, hoy),
-    el("h3", {}, "Temas que toca reforzar"),
+    el("h3", { class: "sec-h3" }, "Temas que toca reforzar"),
     flojos.length ? el("div", { class: "chips" }, flojos.map((t) => el("span", { class: "chip" }, punto(nombreDe(t.asignatura)), t.archivo))) : el("p", { class: "muted" }, "Ningún tema marcado como flojo. Pon flojo: true en un tema para darle prioridad en el repaso."));
 }

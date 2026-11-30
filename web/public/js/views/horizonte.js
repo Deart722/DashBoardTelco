@@ -27,34 +27,45 @@ function formTarea(prox, lunes) {
   return el("details", { class: "hz-anadir" }, el("summary", {}, "+ Añadir tarea al plan"), f);
 }
 
+const PLURAL = { examen: "exámenes", entrega: "entregas", practica: "prácticas", laboratorio: "laboratorios" };
+
 // Coloca las etiquetas de los eventos sin que se solapen entre sí ni con «esta semana» o las fechas del eje.
 // Mide en el navegador: prueba arriba/abajo y, si choca, sube o baja otro nivel. Después ajusta el alto del lienzo.
 function colocar(lienzo) {
-  const W = lienzo.clientWidth;
+  const W = lienzo.clientWidth, estrecho = W < 520;
   if (!W) return;
   lienzo.style.setProperty("--y", "100px");
   const base = lienzo.getBoundingClientRect(), y0 = 100;
   // Rectángulos relativos a la línea (y = 0 en la línea)
   const rel = (n) => { const r = n.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top - y0, b: r.bottom - base.top - y0 }; };
   const choca = (a, b) => a.l < b.r + 4 && b.l < a.r + 4 && a.t < b.b + 3 && b.t < a.b + 3;
-  const ocupados = [...lienzo.querySelectorAll(".hz-band span, .hz-week span, .hz-now i")].map(rel);
+  const ocupados = [...lienzo.querySelectorAll(".hz-band span, .hz-week span")].map(rel);
+  const punto = rel(lienzo.querySelector(".hz-now i")); // el punto de «hoy» frena a las etiquetas, no a las guías (que nacen a 8 px del eje)
   for (const [i, m] of [...lienzo.querySelectorAll(".hz-m")].entries()) {
     const lbl = m.querySelector(".lbl"), x = m.offsetLeft;
     lbl.style.left = "0px"; lbl.style.top = "0px";
     const w = lbl.offsetWidth, h = lbl.offsetHeight;
-    lbl.style.left = Math.max(0, Math.min(W - w, x - w / 2)) - x + "px";
+    // Ancho normal: etiqueta centrada en su marcador. Estrecho (móvil): acaba en su marcador y se alinea a la derecha, así la guía de cada etiqueta
+    // queda fuera de las de los marcadores anteriores y se pueden apilar sin que se crucen
+    lbl.style.textAlign = estrecho ? "right" : "";
+    lbl.style.left = (estrecho ? Math.max(-x, 2 - w) : Math.max(0, Math.min(W - w, x - w / 2)) - x) + "px";
     // Candidatos: alterna el lado preferido (pares arriba, impares abajo) y se aleja nivel a nivel
     const arriba = (k) => -16 - h - k * (h + 6), abajo = (k) => 34 + k * (h + 6);
     const cands = [];
     for (let k = 0; k < 12; k++) i % 2 === 0 ? cands.push(arriba(k), abajo(k)) : cands.push(abajo(k), arriba(k));
-    let elegido = cands[0], rect = null;
+    // La guía (línea corta del marcador a su etiqueta) también cuenta: no puede cruzar otra etiqueta ni otra guía
+    const guiaDe = (t) => t < 0 ? { l: x - 2, r: x + 2, t: t + h, b: -8 } : { l: x - 2, r: x + 2, t: 8, b: t };
+    let elegido = cands[0], rect = null, gr = null;
     for (const t of cands) {
       lbl.style.top = t + "px";
-      const r = rel(lbl);
-      if (!ocupados.some((o) => choca(o, r))) { elegido = t; rect = r; break; }
+      const r = rel(lbl), g = guiaDe(t);
+      if (!choca(punto, r) && !ocupados.some((o) => choca(o, r) || choca(o, g))) { elegido = t; rect = r; gr = g; break; }
     }
     lbl.style.top = elegido + "px";
-    ocupados.push(rect || rel(lbl));
+    gr = gr || guiaDe(elegido);
+    const guia = m.querySelector(".guia");
+    guia.style.top = gr.t + "px"; guia.style.height = Math.max(0, gr.b - gr.t) + "px";
+    ocupados.push(rect || rel(lbl), gr);
   }
   const arribaMax = Math.min(0, ...ocupados.map((o) => o.t)), abajoMax = Math.max(0, ...ocupados.map((o) => o.b));
   const y = Math.ceil(-arribaMax + 6);
@@ -76,14 +87,24 @@ export default function horizonte(d, { hoy, lunes, domingo, dias }) {
       lienzo.append(el("div", { class: "hz-week", style: "left:" + pos(n) + "%" }, i % 2 === 0 ? el("span", {}, corta(sumaDias(hoy, n))) : null));
     }
     lienzo.append(el("div", { class: "hz-now" }, el("i", {})));
-    prox.forEach((e) => {
-      const n = dias(e.fecha), p = pos(n);
+    // Varias fechas de la misma asignatura el mismo día (p. ej. parcial y recuperación) comparten marcador y etiqueta
+    const grupos = new Map();
+    for (const e of prox) { const k = e.fecha + "|" + (nombreDe(e.asignatura) || e.archivo); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(e); }
+    const lista = el("ol", { class: "hz-lista", "aria-label": "Fechas pendientes, de la más próxima a la más lejana" }); // en pantallas estrechas (css) sustituye al eje
+    for (const g of grupos.values()) {
+      const e = g[0], n = dias(e.fecha), p = pos(n);
       const a = nombreDe(e.asignatura);
-      const m = el("div", { class: "hz-m", style: "left:" + p + "%" },
+      const tipos = [...new Set(g.map((x) => x.tipo))];
+      const que = g.length === 1 ? nombreTipo(e.tipo) : tipos.length === 1 ? g.length + " " + PLURAL[e.tipo] : g.length + " fechas";
+      const m = el("div", { class: "hz-m", style: "left:" + p + "%", ...(g.length > 1 ? { title: g.map((x) => x.archivo + (x.hora ? " (" + x.hora + ")" : "")).join("\n") } : {}) },
+        el("i", { class: "guia", "aria-hidden": "true" }),
         icono(e.tipo),
-        el("div", { class: "lbl" }, el("b", {}, a || e.archivo), el("em", {}, nombreTipo(e.tipo) + " · " + corta(e.fecha) + " · " + (n === 0 ? "hoy" : n + (n === 1 ? " día" : " días")))));
+        el("div", { class: "lbl" }, el("b", {}, a || e.archivo), el("em", {}, que + " · " + corta(e.fecha) + " · " + (n === 0 ? "hoy" : n + (n === 1 ? " día" : " días")))));
       lienzo.append(m);
-    });
+      lista.append(el("li", {}, icono(e.tipo),
+        el("div", {}, el("b", {}, a || e.archivo), el("span", { class: "muted" }, que + " · " + corta(e.fecha)), n < finSem ? el("span", { class: "tag neutra" }, "esta semana") : null),
+        el("span", { class: "hz-n" }, n === 0 ? "hoy" : n + (n === 1 ? " día" : " días"))));
+    }
     // Se recoloca al entrar en la página y cada vez que cambia el ancho
     let anchoPrevio = 0;
     const recolocar = () => { if (lienzo.isConnected && lienzo.clientWidth !== anchoPrevio) { anchoPrevio = lienzo.clientWidth; colocar(lienzo); } };
@@ -94,8 +115,8 @@ export default function horizonte(d, { hoy, lunes, domingo, dias }) {
     const delPlan = prox.flatMap((e) => (e.plan || []).filter((t) => t.sem && t.sem >= lunes && t.sem <= domingo).map((t) => ({ e, t })));
     const tareas = delPlan.filter(({ t }) => textoPlan(t)), sinDetallar = delPlan.length - tareas.length; // las casillas sin texto se agrupan en una línea
     hz = el("div", {},
-      el("div", { class: "hz-panel" }, lienzo, leyenda()),
-      el("h3", {}, "Plan de esta semana"),
+      el("div", { class: "hz-panel" }, lienzo, lista, leyenda()),
+      el("h3", { class: "sec-h3" }, "Plan de esta semana"),
       tareas.length ? el("ul", { class: "tareas" }, tareas.map(({ e, t }) => {
         const chk = el("input", { type: "checkbox", ...(t.hecho ? { checked: "" } : {}) });
         chk.addEventListener("change", async () => {

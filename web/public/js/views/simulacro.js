@@ -112,7 +112,7 @@ export function abrirSimulacro({ titulo, asignatura, temas }, d, ctx) {
         el("div", { class: "rep-tarjeta sim-tarjeta" },
           el("p", { class: "q", id: "sim-q" }, p.texto || p.archivo),
           el("div", { class: "resp-caja" }, resp, el("div", { class: "resp-acc" }, ver, botones)),
-          el("div", { class: "meta" }, el("span", {}, t), porTema.get(t)?.flojo ? el("span", { class: "tag" }, "⚠ tema flojo") : null, Number(p.fallos) > 0 ? el("span", { class: "tag" }, "falló " + plural(Number(p.fallos), "vez", "veces")) : null)),
+          el("div", { class: "meta" }, el("span", {}, t), porTema.get(t)?.flojo ? el("span", { class: "tag atencion" }, "⚠ tema flojo") : null, Number(p.fallos) > 0 ? el("span", { class: "tag" }, "falló " + plural(Number(p.fallos), "vez", "veces")) : null)),
         el("p", { class: "acciones" }, terminar, op.cuenta ? el("span", { class: "muted" }, "Contando para el repaso") : el("span", { class: "muted" }, "No cambia tu calendario de repaso")));
       if (op.crono) tick();
       enfocar("#sim-ver");
@@ -148,7 +148,7 @@ export function abrirSimulacro({ titulo, asignatura, temas }, d, ctx) {
         : el("p", { class: "vacio" }, "No respondiste ninguna pregunta: no hay nota."),
       r.total ? el("div", {}, el("h3", {}, "Aciertos por tema"), tabla(["Tema", "Aciertos", "%"], r.porTema.map((x) => [x.tema, x.aciertos + " de " + x.total, Math.round((x.aciertos / x.total) * 100) + " %"]), true)) : null,
       r.total ? el("div", {}, el("h3", {}, "Temas con más fallos"),
-        r.masFallos.length ? el("ul", { class: "sim-fallos" }, r.masFallos.map((x) => el("li", {}, el("b", {}, x.tema), " · " + plural(x.fallos, "fallo", "fallos"), porTema.get(x.tema)?.flojo ? el("span", { class: "tag" }, "ya marcado flojo") : null)))
+        r.masFallos.length ? el("ul", { class: "sim-fallos" }, r.masFallos.map((x) => el("li", {}, el("b", {}, x.tema), " · " + plural(x.fallos, "fallo", "fallos"), porTema.get(x.tema)?.flojo ? el("span", { class: "tag atencion" }, "ya marcado flojo") : null)))
           : el("p", { class: "muted" }, "Sin fallos: nada que reforzar."),
         nuevos.length ? el("p", {}, flojos) : null, msg) : null,
       el("div", { class: "acciones" }, otro, cerrar));

@@ -1,7 +1,7 @@
 // Editar y eliminar notas desde la web (asignaturas, temas, fechas, preguntas de repaso, sesiones y calificaciones).
 // Editar reescribe solo las claves cambiadas del frontmatter; eliminar mueve la nota a DashBoardTelco/papelera/.
 // Los archivos de raw/ nunca se borran: solo se puede quitar su enlace de una nota.
-import { el, aviso, menu, ico } from "./lib/dom.js";
+import { el, aviso, menu, ico, mostrarFlotante, ocultarFlotante } from "./lib/dom.js";
 import { enviarJSON } from "./lib/api.js";
 import { TIPOS } from "./lib/tipos.js";
 import { abrirAnadir } from "./anadir.js";
@@ -85,7 +85,7 @@ export async function abrirEditar(carpeta, archivo) {
     const cambios = {};
     for (const [k, v, c] of controles) { const n = c.leer(); if (JSON.stringify(n) !== JSON.stringify(v)) cambios[k] = n; }
     if (!Object.keys(cambios).length) { msg.className = "msg"; msg.textContent = "No has cambiado nada."; return; }
-    btn.disabled = true; msg.className = "msg"; msg.textContent = "Guardando…";
+    btn.disabled = true; btn.setAttribute("aria-busy", "true"); msg.className = "msg"; msg.textContent = "Guardando…";
     try {
       const t = await enviarJSON("editar", { carpeta, archivo, mtime: datos.mtime, cambios });
       d.close(); aviso(t);
@@ -93,7 +93,7 @@ export async function abrirEditar(carpeta, archivo) {
     }
     catch (er) {
       msg.className = "msg"; msg.textContent = "";
-      errEl.replaceChildren("✘ " + er.message); errEl.hidden = false; btn.disabled = false;
+      errEl.replaceChildren("✘ " + er.message); errEl.hidden = false; btn.disabled = false; btn.removeAttribute("aria-busy");
       // Se marcan los campos cambiados que el mensaje menciona por su clave o por su etiqueta
       const malos = controles.filter(([k, , c]) => k in cambios && (er.message.includes(k) || er.message.includes(etiqueta(k))));
       for (const [, , c] of malos) { c.nodo.setAttribute("aria-invalid", "true"); c.nodo.setAttribute("aria-describedby", "editar-err"); }
@@ -137,12 +137,13 @@ export async function quitarArchivo(carpeta, archivo, enlace, mtime) {
 // U12: tras marcar una fecha «hecho», aviso con «Apuntar nota»: abre Calificación con asignatura, prueba, fecha y peso de la fecha ya puestos
 let ofertaEl = null, ofertaT;
 export function ofrecerNota(fecha) {
-  if (!ofertaEl) { ofertaEl = el("div", { class: "toast", role: "status", "aria-live": "polite" }); document.body.append(ofertaEl); }
+  if (!ofertaEl) { ofertaEl = el("div", { class: "toast", role: "status", "aria-live": "polite", popover: "manual" }); document.body.append(ofertaEl); }
   const b = el("button", { type: "button", class: "btn-mini", "data-apuntar-nota": "" }, "Apuntar nota");
-  b.addEventListener("click", () => { ofertaEl.hidden = true; abrirAnadir("calificacion", notaDeFecha(fecha)); });
-  ofertaEl.className = "toast"; ofertaEl.hidden = false;
+  b.addEventListener("click", () => { ocultarFlotante(ofertaEl); abrirAnadir("calificacion", notaDeFecha(fecha)); });
+  ofertaEl.className = "toast";
   ofertaEl.replaceChildren("✔ Fecha marcada como hecha. ", b);
-  clearTimeout(ofertaT); ofertaT = setTimeout(() => { ofertaEl.hidden = true; }, 20000);
+  mostrarFlotante(ofertaEl);
+  clearTimeout(ofertaT); ofertaT = setTimeout(() => ocultarFlotante(ofertaEl), 20000);
 }
 
 // «Marcar como hecha»: pone estado: hecho en la fecha (con su mtime; 409 si cambió) y ofrece apuntar la nota

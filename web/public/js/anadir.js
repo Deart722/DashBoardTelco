@@ -70,7 +70,7 @@ function formulario(id, num, titulo, texto, campos, boton, accion, siguiente) {
       errEl.replaceChildren("✘ Revisa los campos obligatorios o con un valor no válido" + (nombres.length ? ": " + nombres.join(", ") : "") + ".");
       errEl.hidden = false; msg.replaceChildren(); malos[0]?.focus(); return;
     }
-    msg.className = "msg"; msg.replaceChildren("Guardando…"); btn.disabled = true;
+    msg.className = "msg"; msg.replaceChildren("Guardando…"); btn.disabled = true; btn.setAttribute("aria-busy", "true");
     try {
       const t = await accion();
       msg.className = "msg ok"; msg.replaceChildren(el("span", {}, "✔ " + t));
@@ -82,7 +82,7 @@ function formulario(id, num, titulo, texto, campos, boton, accion, siguiente) {
       errEl.replaceChildren("✘ " + er.message); errEl.hidden = false;
       if (er.campo) { marcar([er.campo]); er.campo.focus(); }
     }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
   });
   const b = el("button", { type: "button", role: "tab", id: "tab-" + id, "aria-controls": "panel-" + id, "aria-selected": "false", tabindex: "-1" }, titulo);
   b.addEventListener("click", () => mostrarPestana(id));

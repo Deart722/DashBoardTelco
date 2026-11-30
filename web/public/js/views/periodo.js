@@ -38,9 +38,9 @@ function cuerpo(r, punto) {
     r.pomodoros ? dato(String(r.pomodoros), r.pomodoros === 1 ? "pomodoro apuntado" : "pomodoros apuntados") : null));
   if (r.sinDatos) out.push(vacio("Sin sesiones, preguntas respondidas, plan ni calificaciones en este periodo."));
   if (r.porAsignatura.length) out.push(el("ul", { class: "per-lista" }, r.porAsignatura.map((a) => el("li", {}, punto(a.asignatura), el("span", {}, a.asignatura), el("b", {}, fmt(a.horas) + " h")))));
-  if (r.calificaciones.length) out.push(el("h3", {}, "Calificaciones nuevas"), el("ul", { class: "per-lista" }, r.calificaciones.map((n) =>
+  if (r.calificaciones.length) out.push(el("h3", { class: "sec-h3" }, "Calificaciones nuevas"), el("ul", { class: "per-lista" }, r.calificaciones.map((n) =>
     el("li", {}, punto(nombreDe(n.asignatura)), el("span", {}, (n.prueba ? n.prueba + " · " : "") + nombreDe(n.asignatura) + " · " + corta(n.fecha)), el("b", {}, n.nota !== "" && n.nota != null ? n.nota + "/" + (n.nota_maxima || 10) : "sin nota")))));
-  out.push(el("h3", {}, "Lo que queda"));
+  out.push(el("h3", { class: "sec-h3" }, "Lo que queda"));
   const queda = [];
   if (r.pendientesPlan) queda.push(el("li", {}, r.pendientesPlan + (r.pendientesPlan === 1 ? " casilla del plan de este periodo sin hacer." : " casillas del plan de este periodo sin hacer.")));
   if (r.vencidas) queda.push(el("li", { class: "per-aviso" }, "⚠ " + r.vencidas + (r.vencidas === 1 ? " fecha vencida sigue pendiente." : " fechas vencidas siguen pendientes.") + " Ciérralas en «Esta semana vence» de Hoy."));
