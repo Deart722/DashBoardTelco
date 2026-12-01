@@ -1,7 +1,9 @@
 # Sincroniza el vault con GitHub sin Obsidian (sin IA, solo git).
-#  1. git pull --rebase --autostash. Si falla, git rebase --abort, escribe ERROR y sale sin subir nada.
+#  1. Guarda: si hay conflicto sin resolver o un rebase/merge en curso, escribe ERROR y sale sin tocar nada.
 #  2. Escribe DashBoardTelco\raw-indice.json (lista ordenada de los archivos de raw\; solo se reescribe si cambia).
-#  3. git add -A (el .gitignore de lista blanca del vault decide que se sube), commit si hay cambios y git push.
+#  3. git add -A (el .gitignore de lista blanca del vault decide que se sube) y commit si hay cambios.
+#  4. git pull --rebase (sin autostash). Si falla, git rebase --abort (solo el que empezo esta ejecucion), ERROR y no sube nada.
+#  5. git push (un commit local sin subir se sube en la siguiente ejecucion).
 # Nunca usa push --force ni modifica el contenido de raw\.
 # Deja <Registro>\sync.log (lineas OK/ERROR) y <Registro>\estado.json ({fecha, resultado, mensaje}); nunca nombres ni contenido de notas.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File sincronizar-notas.ps1
@@ -20,7 +22,7 @@ $Estado = Join-Path $Registro 'estado.json'
 $Utf8 = New-Object Text.UTF8Encoding($false)
 
 New-Item -ItemType Directory -Force -Path $Registro | Out-Null
-function T($s) { [regex]::Replace($s, '\\u([0-9a-fA-F]{4})', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) }) }
+function T($s) { [regex]::Replace($s, '\\u([0-9a-fA-F]{4})|\{U\+([0-9a-fA-F]{4})\}', { param($m) $h = $m.Groups[1].Value; if (-not $h) { $h = $m.Groups[2].Value }; [string][char][Convert]::ToInt32($h, 16) }) }
 function Log($m) { Add-Content -Path $Log -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 }
 function Fin($resultado, $mensaje, $codigo) {
     $mensaje = T $mensaje
@@ -46,17 +48,11 @@ try {
         Fin 'ERROR' 'El vault no es un repositorio git; ejecuta el configurador.' 1
     }
 
-    # 1. Bajar lo de GitHub
-    if ((G pull --rebase --autostash) -ne 0) {
-        $enRebase = (Test-Path -LiteralPath (Join-Path $Vault '.git\rebase-merge')) -or (Test-Path -LiteralPath (Join-Path $Vault '.git\rebase-apply'))
-        if ($enRebase) { G rebase --abort | Out-Null }
-        if ($enRebase) {
-            Fin 'ERROR' 'Conflicto al sincronizar con GitHub; no se ha subido nada. Abre el vault en Obsidian o git y resu\u00e9lvelo.' 1
-        }
-        Fin 'ERROR' 'No se pudo bajar de GitHub (sin conexi\u00f3n, sin permisos o repositorio sin configurar); no se ha subido nada. Se reintentar\u00e1 en la pr\u00f3xima ejecuci\u00f3n.' 1
-    }
-    if (@(GSalida diff --name-only --diff-filter=U).Count -gt 0) {
-        Fin 'ERROR' 'Conflicto al sincronizar con GitHub; no se ha subido nada. Abre el vault en Obsidian o git y resu\u00e9lvelo.' 1
+    # 1. Guarda: si hay un conflicto o un rebase/merge a medias (de una ejecucion anterior o hecho a mano), no se toca nada
+    $gitDir = Join-Path $Vault '.git'
+    if ((Test-Path -LiteralPath (Join-Path $gitDir 'rebase-merge')) -or (Test-Path -LiteralPath (Join-Path $gitDir 'rebase-apply')) -or
+        (Test-Path -LiteralPath (Join-Path $gitDir 'MERGE_HEAD')) -or (@(GSalida diff --name-only --diff-filter=U).Count -gt 0)) {
+        Fin 'ERROR' 'Hay un conflicto sin resolver en el vault; resu\u00e9lvelo en Obsidian o con git y la sincronizaci\u00f3n seguir\u00e1 sola.' 1
     }
 
     # 2. Indice de raw\ para la web remota (sin raw\assets\ ni LEEME)
@@ -93,6 +89,18 @@ try {
         $msg = (T 'pc: sincronizaci\u00f3n ') + (Get-Date -Format 'yyyy-MM-dd HH:mm')
         if ((G commit -m $msg) -ne 0) { Fin 'ERROR' 'No se pudo crear el commit (revisa la identidad de git); no se ha subido nada.' 1 }
     }
+
+    # 4. Bajar lo de GitHub (sin autostash: lo local ya esta confirmado). Si falla, se aborta el rebase que ha empezado esta ejecucion y no se sube nada.
+    if ((G pull --rebase) -ne 0) {
+        $enRebase = (Test-Path -LiteralPath (Join-Path $gitDir 'rebase-merge')) -or (Test-Path -LiteralPath (Join-Path $gitDir 'rebase-apply'))
+        if ($enRebase) {
+            G rebase --abort | Out-Null
+            Fin 'ERROR' 'Conflicto al sincronizar con GitHub; no se ha subido nada. Abre el vault en Obsidian o git y resu{U+00e9}lvelo.' 1
+        }
+        Fin 'ERROR' 'No se pudo bajar de GitHub (sin conexi{U+00f3}n, sin permisos o repositorio sin configurar); no se ha subido nada. Se reintentar{U+00e1} en la pr{U+00f3}xima ejecuci{U+00f3}n.' 1
+    }
+
+    # 5. Subir
     if ((G push) -ne 0) {
         Fin 'ERROR' 'No se pudo subir a GitHub (sin conexi\u00f3n o sin permisos). Se reintentar\u00e1 en la pr\u00f3xima ejecuci\u00f3n.' 1
     }

@@ -88,10 +88,53 @@ test("sync: con conflicto no sube nada y escribe ERROR en estado.json", () => {
     assert.equal(r.estado.resultado, "ERROR");
     assert.equal(r.estado.mensaje, "Conflicto al sincronizar con GitHub; no se ha subido nada. Abre el vault en Obsidian o git y resuélvelo.");
     assert.equal(git(e.remoto, "rev-parse", "main").trim(), remotoAntes);
-    assert.equal(git(e.pc, "rev-parse", "HEAD").trim(), localAntes); // rebase abortado
-    assert.ok(!fs.existsSync(path.join(e.pc, ".git", "rebase-merge")));
+    git(e.pc, "merge-base", "--is-ancestor", localAntes, "HEAD"); // el commit local sigue ahí (sin subir)
+    assert.equal(git(e.pc, "status", "--porcelain").trim(), "", "vault limpio");
+    assert.ok(!fs.existsSync(path.join(e.pc, ".git", "rebase-merge")) && !fs.existsSync(path.join(e.pc, ".git", "rebase-apply")), "rebase abortado");
+    assert.ok(!/<<<<<<<|>>>>>>>/.test(leer(path.join(e.pc, "wiki", "Base.md"))), "sin marcadores");
     assert.equal(leer(path.join(e.pc, "wiki", "Base.md")), "version local\n");
     assert.ok(!/Base|wiki/.test(r.log + JSON.stringify(r.estado)), "ni el log ni el estado nombran notas");
+  } finally { e.limpiar(); }
+});
+
+test("sync: con un rebase manual en curso o rutas sin fusionar, la guarda da ERROR sin abortar ni confirmar nada", () => {
+  const e = escenario();
+  try {
+    escribir(path.join(e.otro, "wiki", "Base.md"), "version remota\n");
+    git(e.otro, "add", "-A"); git(e.otro, "commit", "-m", "remoto"); git(e.otro, "push");
+    escribir(path.join(e.pc, "wiki", "Base.md"), "version local\n");
+    git(e.pc, "add", "-A"); git(e.pc, "commit", "-m", "local");
+    const p = spawnSync("git", [...ID, "-C", e.pc, "pull", "--rebase"], { encoding: "utf8" });
+    assert.notEqual(p.status, 0);
+    assert.ok(fs.existsSync(path.join(e.pc, ".git", "rebase-merge")) || fs.existsSync(path.join(e.pc, ".git", "rebase-apply")));
+    const remotoAntes = git(e.remoto, "rev-parse", "main").trim();
+    const headAntes = git(e.pc, "rev-parse", "HEAD").trim();
+    const r = sincronizar(e);
+    assert.notEqual(r.codigo, 0);
+    assert.equal(r.estado.resultado, "ERROR");
+    assert.match(r.estado.mensaje, /^Hay un conflicto sin resolver en el vault; resuélvelo/);
+    assert.ok(fs.existsSync(path.join(e.pc, ".git", "rebase-merge")) || fs.existsSync(path.join(e.pc, ".git", "rebase-apply")), "no aborta el rebase del usuario");
+    assert.equal(git(e.pc, "rev-parse", "HEAD").trim(), headAntes, "nada confirmado");
+    assert.ok(git(e.pc, "diff", "--name-only", "--diff-filter=U").includes("Base.md"), "siguen las rutas sin fusionar");
+    assert.equal(git(e.remoto, "rev-parse", "main").trim(), remotoAntes);
+    assert.ok(!fs.existsSync(path.join(e.pc, "DashBoardTelco", "raw-indice.json")), "no escribe el índice");
+  } finally { e.limpiar(); }
+});
+
+test("sync: resuelto el conflicto, la siguiente ejecución sube el commit local pendiente", () => {
+  const e = escenario();
+  try {
+    escribir(path.join(e.otro, "wiki", "Base.md"), "version remota\n");
+    git(e.otro, "add", "-A"); git(e.otro, "commit", "-m", "remoto"); git(e.otro, "push");
+    escribir(path.join(e.pc, "wiki", "Base.md"), "version local\n");
+    git(e.pc, "add", "-A"); git(e.pc, "commit", "-m", "local");
+    assert.equal(sincronizar(e).estado.resultado, "ERROR");
+    const remotoAntes = git(e.remoto, "rev-parse", "main").trim();
+    git(e.pc, "pull", "--rebase", "-X", "theirs"); // el usuario lo resuelve a mano (gana su versión local)
+    assert.equal(sincronizar(e).estado.resultado, "OK");
+    assert.notEqual(git(e.remoto, "rev-parse", "main").trim(), remotoAntes);
+    assert.equal(git(e.remoto, "rev-parse", "main").trim(), git(e.pc, "rev-parse", "HEAD").trim());
+    assert.equal(git(e.remoto, "show", "main:wiki/Base.md"), "version local\n");
   } finally { e.limpiar(); }
 });
 
