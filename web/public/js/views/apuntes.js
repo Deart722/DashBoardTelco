@@ -1,6 +1,6 @@
 // Vista Apuntes: por asignatura y tema, sus apuntes, ejercicios y preguntas de repaso,
 // y los archivos de raw/ que aún no están asignados a ningún tema (p. ej. páginas importadas de OneNote).
-import { el, vacio, seccion, aviso, ayuda, nombrarIconos } from "../lib/dom.js";
+import { el, archivoPC, vacio, seccion, aviso, ayuda, nombrarIconos } from "../lib/dom.js";
 import { nombreDe } from "../lib/formato.js";
 import { enviarJSON, leerFicha, leerRaw } from "../lib/api.js";
 import { prepararTemas, abiertasPorDefecto } from "../lib/preparacion.js";
@@ -24,7 +24,7 @@ function conEnlaces(texto, recursos, vault) {
     if (m.index > ult) partes.push(texto.slice(ult, m.index));
     const r = recursos[k++], alias = m[1].split("|")[1];
     const txt = alias || corto(m[1].split("|")[0].split("#")[0]);
-    partes.push(r?.ruta ? el("a", { href: uri(vault, r.ruta) }, txt) : el("span", { class: "muted" }, txt + " (no existe)"));
+    partes.push(r?.soloPC ? archivoPC(txt) : r?.ruta ? el("a", { href: uri(vault, r.ruta) }, txt) : el("span", { class: "muted" }, txt + " (no existe)"));
     ult = re.lastIndex;
   }
   if (ult < texto.length) partes.push(texto.slice(ult));
@@ -71,7 +71,7 @@ function bloque(titulo, resumen, cuerpo) {
 
 function tarjetaTema(p, d, hoy) {
   const t = p.tema;
-  const apuntes = p.apuntes.length ? el("ul", {}, p.apuntes.map((r) => el("li", {}, r.ruta ? el("a", { href: uri(d.vault, r.ruta) }, corto(r.ruta)) : el("span", { class: "muted" }, corto(r.nombre) + " (no existe)"), " ", botonQuitar("temas", t, r.nombre))))
+  const apuntes = p.apuntes.length ? el("ul", {}, p.apuntes.map((r) => el("li", {}, r.soloPC ? archivoPC(corto(r.ruta)) : r.ruta ? el("a", { href: uri(d.vault, r.ruta) }, corto(r.ruta)) : el("span", { class: "muted" }, corto(r.nombre) + " (no existe)"), " ", botonQuitar("temas", t, r.nombre))))
     : el("p", { class: "muted" }, "Sin apuntes");
   // Ejercicios propios del tema y, debajo, los de cada ficha de ese tema (agrupados por ficha)
   const itemsDe = (nota, lista, carpeta) => lista.map((e) => el("li", { class: e.hecho ? "hecho" : "" }, casilla(nota, e, carpeta), el("span", {}, conEnlaces(e.texto, e.recursos || [], d.vault))));

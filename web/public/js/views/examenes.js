@@ -1,5 +1,5 @@
 // Vista Fechas: exámenes, entregas, prácticas y laboratorios con cuenta atrás, archivos, plan semanal y preparación.
-import { el, vacio, seccion, tabla, tip, aviso, ayuda } from "../lib/dom.js";
+import { el, archivoPC, vacio, seccion, tabla, tip, aviso, ayuda } from "../lib/dom.js";
 import { nombreDe, corta, MESES } from "../lib/formato.js";
 import { prepararTemas, temasDeExamen, prepExamen, prepAsignatura } from "../lib/preparacion.js";
 import { esFecha, nombreTipo, icono, leyenda } from "../lib/tipos.js";
@@ -56,7 +56,7 @@ function archivosDe(e, a, vault) {
   });
   return el("div", { class: "ex-archivos" },
     el("span", { class: "ex-etq" }, "Archivos"),
-    rs.length ? el("ul", {}, rs.map((r) => el("li", {}, r.ruta ? el("a", { href: uri(vault, r.ruta) }, nombreRecurso(r)) : el("span", { class: "muted" }, nombreRecurso(r) + " (no existe)"), " ", botonQuitar("examenes", e, r.nombre)))) : el("span", { class: "muted" }, "Ninguno"),
+    rs.length ? el("ul", {}, rs.map((r) => el("li", {}, r.soloPC ? archivoPC(nombreRecurso(r)) : r.ruta ? el("a", { href: uri(vault, r.ruta) }, nombreRecurso(r)) : el("span", { class: "muted" }, nombreRecurso(r) + " (no existe)"), " ", botonQuitar("examenes", e, r.nombre)))) : el("span", { class: "muted" }, "Ninguno"),
     btn);
 }
 

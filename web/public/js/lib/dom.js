@@ -5,6 +5,8 @@ export function el(tag, props = {}, ...kids) {
   for (const kid of kids.flat()) { if (kid == null || kid === false) continue; e.append(kid instanceof Node ? kid : document.createTextNode(String(kid))); }
   return e;
 }
+// Recurso de raw/ en la web remota (soloPC): el nombre sin enlace y esta etiqueta, porque el archivo solo está en el PC
+export const archivoPC = (nombre) => el("span", {}, nombre, " ", el("span", { class: "tag neutra" }, "Archivo en el PC"));
 export const vacio = (t) => el("p", { class: "vacio" }, t);
 export const seccion = (id, titulo, extra, ...c) => el("section", { id }, el("h2", {}, titulo, extra ? el("small", {}, extra) : null), ...c);
 // tarjetas = true: en móvil (≤ 560 px) cada fila se muestra como una tarjeta con «Cabecera: valor» (css .tabla-tarjetas); la 1.ª columna es el título y la última (sin cabecera) las acciones

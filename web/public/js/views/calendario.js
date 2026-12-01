@@ -1,6 +1,6 @@
 // Vista Calendario: rejilla mensual (empieza en lunes) con las fechas de los 4 tipos y, opcionalmente, las tareas del plan semanal.
 // En móvil (≤ 560 px) la rejilla se muestra como lista por días (solo CSS).
-import { el, seccion, ico } from "../lib/dom.js";
+import { el, archivoPC, seccion, ico } from "../lib/dom.js";
 import { nombreDe, ymd, aDate, lunesDe, sumaDias, mayus, textoPlan } from "../lib/formato.js";
 import { esFecha, nombreTipo, icono, leyenda } from "../lib/tipos.js";
 import { acciones } from "../editar.js";
@@ -36,7 +36,7 @@ function panelFecha(e, d, { color, punto }) {
       el("dt", {}, "Estado"), el("dd", {}, e.estado || "—"),
       el("dt", {}, "Peso"), el("dd", {}, peso),
       el("dt", {}, "Plan semanal"), el("dd", {}, plan.length ? hechas + " de " + plan.length + " hechas" : "Sin casillas"),
-      el("dt", {}, "Archivos"), el("dd", {}, archivos.length ? archivos.flatMap((r, i) => [i ? ", " : "", r.ruta ? el("a", { href: uri(d.vault, r.ruta) }, r.nombre.split("/").pop()) : r.nombre.split("/").pop() + " (no existe)"]) : "Ninguno")),
+      el("dt", {}, "Archivos"), el("dd", {}, archivos.length ? archivos.flatMap((r, i) => [i ? ", " : "", r.soloPC ? archivoPC(r.nombre.split("/").pop()) : r.ruta ? el("a", { href: uri(d.vault, r.ruta) }, r.nombre.split("/").pop()) : r.nombre.split("/").pop() + " (no existe)"]) : "Ninguno")),
     el("div", { class: "cal-acciones" }, el("a", { class: "btn-sec", href: uri(d.vault, "DashBoardTelco/examenes/" + e.archivo) }, "Abrir en Obsidian"), acciones("examenes", e)));
 }
 
