@@ -14,7 +14,7 @@ const NO_ASIGNABLE = (r) => r.startsWith("raw/assets/") || /(^|\/)LEEME\.md$/i.t
 function enriquecer(d) {
   const idx = enlaces.indexar();
   const usados = new Set();
-  const resolver = (o) => { const ruta = enlaces.resolver(o, idx); if (ruta) usados.add(ruta); return { nombre: enlaces.objetivoLimpio(o), ruta }; };
+  const resolver = (o) => { const r = enlaces.recurso(o, idx); if (r.ruta) usados.add(r.ruta); return r; };
   const de = (v) => enlaces.valores(v).flatMap(enlaces.enlacesDe);
   // Cursos archivados (excluidos de d): lo que enlazan sus notas sigue contando como asignado
   const oc = d.ocultos;
@@ -57,12 +57,18 @@ const ETAG_BASE = Date.now().toString(36); // un reinicio del servidor invalida 
 // El ETag distingue los dos modos (con «a» = con los cursos archivados): el mismo If-None-Match no vale para ambos cuerpos
 const etag = (archivo) => '"' + ETAG_BASE + "-" + vault.version() + (archivo ? "a" : "") + '"';
 
+// Lo que devuelve /api/data: las notas enriquecidas y el recuento de archivos sin asignar
+function construirDatos({ archivo = false } = {}) {
+  const { d, sinAsignar } = enriquecer(vault.datos({ archivo }));
+  d.nSinAsignar = sinAsignar.length;
+  return d;
+}
+
 function datosCondicionales(req, res, url) {
   const archivo = url.searchParams.get("archivo") === "1";
   // Si la versión no cambió desde la que tiene el cliente, 304 sin leer ni serializar nada
   if (req.headers["if-none-match"] === etag(archivo)) { res.writeHead(304, { ETag: etag(archivo), "Cache-Control": "no-cache" }); return res.end(); }
-  const { d, sinAsignar } = enriquecer(vault.datos({ archivo }));
-  d.nSinAsignar = sinAsignar.length;
+  const d = construirDatos({ archivo });
   const tag = etag(archivo); // después de leer: leer las notas por primera vez ya mueve la versión
   const cuerpo = JSON.stringify(d);
   res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache", ETag: tag });
@@ -81,3 +87,4 @@ module.exports = [
   } },
   { metodo: "GET", ruta: "/api/events", manejar: (req, res) => eventos.suscribir(req, res) },
 ];
+module.exports.construirDatos = construirDatos;

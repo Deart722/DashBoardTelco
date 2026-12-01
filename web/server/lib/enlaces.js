@@ -91,6 +91,13 @@ function resolver(objetivo, idx) {
 // lo trata como ambiguo. Devuelve [{ nombre, rutas, elegida }]; no cambia a qué archivo resuelve resolver().
 const ambiguos = (idx) => [...idx.repetidos].map(([nombre, rutas]) => ({ nombre, rutas, elegida: rutas[0] })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
+// Recurso de un enlace para la web: { nombre, ruta }. Con DBT_PANEL=1 (web remota) los de raw/ llevan soloPC: true (el archivo solo está en el PC)
+function recurso(o, idx) {
+  const ruta = resolver(o, idx), r = { nombre: objetivoLimpio(o), ruta };
+  if (ruta && process.env.DBT_PANEL === "1" && ruta.startsWith("raw/")) r.soloPC = true;
+  return r;
+}
+
 const objetivoLimpio = (o) => o.split("|")[0].split("#")[0].trim();
 const enlacesDe = (texto) => [...String(texto).matchAll(/!?\[\[([^\]\n]+)\]\]/g)].map((m) => m[1]);
 // Quita bloques ``` y código en línea, que no son enlaces reales
@@ -160,4 +167,4 @@ function construir() {
   return resultado;
 }
 
-module.exports = { enlacesDeArchivo, construir, ORIGENES, indexar, resolver, ambiguos, enlacesDe, valores, objetivoLimpio, sinCodigo };
+module.exports = { recurso, enlacesDeArchivo, construir, ORIGENES, indexar, resolver, ambiguos, enlacesDe, valores, objetivoLimpio, sinCodigo };
