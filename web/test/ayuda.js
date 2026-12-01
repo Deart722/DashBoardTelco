@@ -8,7 +8,9 @@ const { spawn } = require("node:child_process");
 const SERVIDOR = path.resolve(__dirname, "..", "server", "server.js");
 const PUERTO = Number(process.env.DBT_PUERTO_PRUEBA) || 3001; // DBT_PUERTO_PRUEBA: solo si otra sesión ya usa el 3001
 // Algunas pruebas usan PDF reales de raw/ del vault (solo lectura). En un clon sin vault se saltan.
-const RAW_REAL = path.resolve(__dirname, "..", "..", "..", "raw");
+// No se carga server/config.js aquí: algunas pruebas fijan DBT_VAULT antes de cargarlo y debe leer el suyo.
+const VAULT_REAL = path.resolve(process.env.DBT_VAULT || (process.platform === "win32" ? "C:\\Vault" : path.join(os.homedir(), "Vault"))); // el vault real, solo lectura
+const RAW_REAL = path.join(VAULT_REAL, "raw");
 const SIN_RAW = fs.existsSync(path.join(RAW_REAL, "Algebra", "Tema_1_Logica.pdf")) ? false : "necesita los PDF de raw/ del vault (no están en el repositorio)";
 const CARPETAS = ["asignaturas", "temas", "examenes", "sesiones", "notas", "repaso", "fichas", "calendario"];
 
@@ -46,7 +48,7 @@ function foto(dir) {
 // Arranca el servidor en el 3001 contra el vault temporal; falla si el 3001 está ocupado
 function arrancar(vault, entorno = {}) {
   return new Promise((ok, fail) => {
-    const hijo = spawn(process.execPath, [SERVIDOR], { env: { ...process.env, PORT: String(PUERTO), DBT_VAULT: vault, ...entorno }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const hijo = spawn(process.execPath, [SERVIDOR], { env: { ...process.env, PORT: String(PUERTO), DBT_VAULT: vault, DBT_COPIAS: path.join(vault, "DashBoardTelco", "web", ".copias"), ...entorno }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let salida = "";
     const t = setTimeout(() => { hijo.kill(); fail(new Error("El servidor de pruebas no arrancó: " + salida)); }, 15000);
     hijo.stdout.on("data", (c) => { salida += c; if (salida.includes("DashBoardTelco en")) { clearTimeout(t); ok({ url: "http://localhost:" + PUERTO, parar: () => new Promise((r) => { hijo.once("exit", r); hijo.kill(); }) }); } });
@@ -65,4 +67,4 @@ async function get(url, ruta) {
   return { status: r.status, json: await r.json().catch(() => null) };
 }
 
-module.exports = { RAW_REAL, SIN_RAW, vaultTemporal, foto, arrancar, post, get, PUERTO };
+module.exports = { VAULT_REAL, RAW_REAL, SIN_RAW, vaultTemporal, foto, arrancar, post, get, PUERTO };

@@ -6,7 +6,7 @@ const path = require("node:path");
 const { vaultTemporal, foto, arrancar, post, get, SIN_RAW } = require("./ayuda");
 if (SIN_RAW) { test("procesar con PDF reales", { skip: SIN_RAW }, () => {}); return; }
 
-const RAW = path.resolve(__dirname, "..", "..", "..", "raw"); // solo lectura
+const RAW = require("./ayuda").RAW_REAL; // solo lectura
 const TEMA = "---\ntipo: tema\nasignatura: \"[[Algebra]]\"\nnumero: 1\napuntes: []\narchivos:\n  - \"[[raw/Algebra/Tema_1_Logica.pdf]]\"\nflojo: false\n---\n# Algebra - Logica\n";
 
 function nuevoVault() {

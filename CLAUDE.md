@@ -1,6 +1,6 @@
 # DashBoardTelco
 
-Panel de estudio del vault: notas con frontmatter (asignaturas, temas, fechas, sesiones, calificaciones, preguntas de repaso) y una web local en `web/` que las lee y las edita. Estas instrucciones se suman a las de `C:\Vault\CLAUDE.md`, que mandan sobre todo lo demás.
+Panel de estudio del vault: notas con frontmatter (asignaturas, temas, fechas, sesiones, calificaciones, preguntas de repaso) y una web local en `web/` que las lee y las edita. **El código vive en `C:\Proyectos\DashBoardTelco`, fuera del vault**; las notas están en `C:\Vault\DashBoardTelco` (el servidor las encuentra con `DBT_VAULT`, por defecto `C:\Vault`). Estas instrucciones se suman a las de `C:\Vault\CLAUDE.md`, que mandan sobre todo lo demás.
 
 ## Carpetas
 
@@ -9,8 +9,8 @@ Panel de estudio del vault: notas con frontmatter (asignaturas, temas, fechas, s
 | `asignaturas/`, `temas/`, `examenes/`, `sesiones/`, `notas/`, `repaso/` | Los datos, en el frontmatter de cada nota. La web solo lee estas carpetas. |
 | `fichas/` | Fichas generadas sin IA desde la web («Procesar archivos»), una por archivo de `raw/`: `<Asignatura> - <archivo>.md`. Se regeneran desde la web; no se editan a mano salvo marcar ejercicios. |
 | `papelera/` | Notas eliminadas desde la web, con el nombre `AAAA-MM-DD HHMMSS <carpeta> - <nombre>.md`. |
-| `plantillas/` | Plantillas de Obsidian (p. ej. «Nueva pregunta»). |
-| `web/` | Servidor Node y página web. Estructura, rutas, endpoints y funciones: `web/README.md` (léelo entero antes de tocar la web). |
+| `plantillas/` | Plantillas de Obsidian (p. ej. «Nueva pregunta»); la copia de trabajo está en `C:\Vault\DashBoardTelco\plantillas\`. |
+| `web/` | Servidor Node y página web (en `C:\Proyectos\DashBoardTelco\web`). Estructura, rutas, endpoints y funciones: `web/README.md` (léelo entero antes de tocar la web). |
 
 ## Agentes
 
@@ -35,8 +35,9 @@ Están en `C:\Vault\.claude\agents\`. Úsalos cuando encajen, sin esperar a que 
 - Las dependencias se copian a `web/public/vendor/` o `web/server/vendor/` con su licencia; nunca `node_modules` dentro del vault.
 - Finales de línea LF. Nunca reescribas JS ni CSS con Python.
 - Las pruebas, en `PORT=3001`, con notas «PRUEBA » creadas y eliminadas desde la web. Nunca pares el servidor del puerto 3000.
+- El código se ejecuta desde `C:\Proyectos\DashBoardTelco\web`; los datos y `raw/` se leen de `DBT_VAULT` (por defecto `C:\Vault`). Lanzador: `web/lanzar/DashBoardTelco.cmd` (fija `DBT_VAULT`). La tarea programada `CopiaVault` apunta al script de `C:\Proyectos`.
 - Las pruebas automáticas: `node --test --test-concurrency=1 "test/*.test.js"` desde `web/` (vaults temporales, servidor en el 3001). Deben pasar en verde antes de dar por bueno un cambio.
-- Hooks de Claude Code (`.claude/hooks/`, cableados en `.claude/settings.json`): `proteger-rutas.js` rechaza escribir en `raw/`, `.obsidian/` y `graphify-out/`; `revisar-js-web.js` ejecuta `node --check` (como módulo ES los de `public/`) y avisa de CRLF tras editar un `.js` de `web/` (fuera de `vendor/`).
+- Hooks de Claude Code (`C:/Vault/.claude/hooks/`, cableados en `C:/Vault/.claude/settings.json`; vigilan `C:/Proyectos/DashBoardTelco/web`): `proteger-rutas.js` rechaza escribir en `raw/`, `.obsidian/` y `graphify-out/`; `revisar-js-web.js` ejecuta `node --check` (como módulo ES los de `public/`) y avisa de CRLF tras editar un `.js` de `web/` (fuera de `vendor/`).
 - `web/test/cliente-modulos.test.js` comprueba que cada `.js` de `public/` es un módulo ES válido y que sus `import` relativos existen y exportan lo que piden (error con archivo y línea). Ninguna otra prueba carga el cliente.
 - Los cambios de la web se documentan solo en `web/README.md`.
 
@@ -56,14 +57,14 @@ Están en `C:\Vault\.claude\agents\`. Úsalos cuando encajen, sin esperar a que 
 ## Copia de seguridad
 
 - Script: `web/copia/copia-vault.ps1` (robocopy, sin IA).
-  - Copia diaria rotatoria en `web/.copias/AAAA-MM-DD/`: notas (`wiki/`, `output/`…), `DashBoardTelco/` y el resto del vault, **sin `raw/`**; excluye también `.copias`, `graphify-out/cache`, `node_modules` y `.git`. Conserva las 14 más recientes (solo borra carpetas `AAAA-MM-DD`).
+  - Copia diaria rotatoria de `C:\Vault` en `C:\Proyectos\DashBoardTelco\web\.copias\AAAA-MM-DD\`: notas (`wiki/`, `output/`…), `DashBoardTelco/` y el resto del vault, **sin `raw/`**; excluye también `.copias`, `graphify-out/cache`, `node_modules` y `.git`. Conserva las 14 más recientes (solo borra carpetas `AAAA-MM-DD`).
   - `raw/` (solo lectura) se refleja una sola vez en `web/.copias/raw-espejo/` con `robocopy /E` (sin `/PURGE` ni `/MIR`): añade lo nuevo y nunca borra. Si algo se borra de `raw/`, sigue en el espejo.
   - Guarda de espacio: `15 × tamaño sin raw + tamaño de raw + 10 GB` debe caber libre; si no, **ABORTADO** (no copia).
   - Registro: `web/.copias/copia.log` (líneas `OK`/`ABORTADO`/`ERROR`) y `web/.copias/estado.json` (`{fecha, resultado, mensaje}`, se sobrescribe en cada ejecución; la web lo lee con `GET /api/copia` y muestra un aviso, ver `web/README.md`).
-  - Parámetros opcionales (para pruebas): `-Origen`, `-Copias`, `-Conservar`, `-HolguraGB`. Sin ellos copia `C:\Vault` real.
+  - Parámetros opcionales (para pruebas): `-Origen`, `-Copias`, `-Conservar`, `-HolguraGB`. Sin ellos copia `C:\Vault` real en `C:\Proyectos\DashBoardTelco\web\.copias`.
 - Limitación: la copia está en el mismo disco C: que el vault, así que no protege de un fallo del disco.
-- Restaurar notas: cierra Obsidian y copia el contenido de la carpeta de la fecha elegida sobre `C:\Vault`, sin purgar: `robocopy "C:\Vault\DashBoardTelco\web\.copias\AAAA-MM-DD" "C:\Vault" /E` (o a otra ruta para comparar). La copia diaria no trae `raw/`, así que no la pisa.
-- Restaurar `raw/`: `robocopy "C:\Vault\DashBoardTelco\web\.copias\raw-espejo" "C:\Vault\raw" /E` (recupera lo borrado; no quita nada).
-- Ejecutar a mano: `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Vault\DashBoardTelco\web\copia\copia-vault.ps1`.
+- Restaurar notas: cierra Obsidian y copia el contenido de la carpeta de la fecha elegida sobre `C:\Vault`, sin purgar: `robocopy "C:\Proyectos\DashBoardTelco\web\.copias\AAAA-MM-DD" "C:\Vault" /E` (o a otra ruta para comparar). La copia diaria no trae `raw/`, así que no la pisa.
+- Restaurar `raw/`: `robocopy "C:\Proyectos\DashBoardTelco\web\.copias\raw-espejo" "C:\Vault\raw" /E` (recupera lo borrado; no quita nada).
+- Ejecutar a mano: `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Proyectos\DashBoardTelco\web\copia\copia-vault.ps1`.
 - Las copias diarias anteriores a esta política incluyen `raw/` completa; desaparecen solas por la rotación.
 - `.copias/` está en `.graphifyignore` y la web no la sirve (solo sirve `public/`).

@@ -2,10 +2,10 @@
 // Nunca devuelve rutas ni lista .copias/ (la web solo sirve public/).
 const fs = require("node:fs");
 const path = require("node:path");
-const { BASE } = require("../config");
+const { COPIAS } = require("../config");
 const { responder } = require("../lib/http");
 
-const ESTADO = path.join(BASE, "web", ".copias", "estado.json");
+const ESTADO = path.join(COPIAS, "estado.json");
 const corto = (s, n) => String(s ?? "").slice(0, n);
 
 function resumen() {

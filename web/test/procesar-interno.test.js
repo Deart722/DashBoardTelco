@@ -7,7 +7,7 @@ const { Readable } = require("node:stream");
 const { vaultTemporal, SIN_RAW } = require("./ayuda");
 if (SIN_RAW) { test("vista previa por dentro", { skip: SIN_RAW }, () => {}); return; }
 
-const RAW = path.resolve(__dirname, "..", "..", "..", "raw");
+const RAW = require("./ayuda").RAW_REAL;
 const raiz = vaultTemporal({
   "DashBoardTelco/asignaturas/Algebra.md": "---\ntipo: asignatura\nnombre: \"Algebra\"\nestado: cursando\n---\n# Algebra\n",
   "DashBoardTelco/temas/Algebra - Logica.md": "---\ntipo: tema\nasignatura: \"[[Algebra]]\"\nnumero: 1\napuntes: []\narchivos:\n  - \"[[raw/Algebra/Tema_1_Logica.pdf]]\"\nflojo: false\n---\n# Algebra - Logica\n",

@@ -9,7 +9,7 @@ const { extraerPaginas } = require("../server/lib/pdf");
 const vault = require("../server/lib/vault");
 const { SIN_RAW } = require("./ayuda");
 
-const VAULT = path.resolve(__dirname, "..", "..", ".."); // solo lectura
+const VAULT = require("./ayuda").VAULT_REAL; // el vault real, solo lectura
 const primeraDe = (archivo) => fs.readFileSync(path.join(__dirname, "datos", archivo), "utf8").split("\f")[0];
 
 test("número por nombre", () => {

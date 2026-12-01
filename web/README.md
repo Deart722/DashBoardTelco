@@ -20,8 +20,8 @@ El navegador lo abre el lanzador, no el servidor: el único programa externo que
 `lanzar/dashboardtelco.sh` hace lo mismo en Linux y macOS (`xdg-open` / `open`). El `.cmd` va con finales CRLF (`.gitattributes`); todo lo demás, con LF.
 
 **A mano:**
-1. Abre una terminal en `DashBoardTelco/web/server/`.
-2. Ejecuta `node server.js`.
+1. Abre una terminal en `web/server/` del repositorio (`C:\Proyectos\DashBoardTelco\web\server`).
+2. Ejecuta `node server.js` (el vault es `C:\Vault`, o el que indique `DBT_VAULT`; el lanzador `.cmd` lo fija).
 3. Abre http://localhost:3000. Para pararlo, Ctrl+C.
 
 Puerto distinto: `PORT=4000 node server.js` (en PowerShell: `$env:PORT=4000; node server.js`).
@@ -34,7 +34,7 @@ Sin dependencias de npm ni paso de compilación: el navegador carga los módulos
 ```
 server/
   server.js          arranque y router (lista RUTAS)
-  config.js          puerto, carpetas (DashBoardTelco, raw/, public/) y ruta de pdftotext; DBT_VAULT cambia la raíz (solo pruebas), DBT_PDFTOTEXT el pdftotext
+  config.js          puerto, carpetas (DashBoardTelco, raw/, public/) y ruta de pdftotext; DBT_VAULT indica la raíz del vault (sin ella, `C:\Vault` en Windows y `~/Vault` en el resto; el código ya no está dentro del vault), DBT_COPIAS la carpeta de copias (por defecto `web/.copias`, junto al código), DBT_PDFTOTEXT el pdftotext
   lib/pdf.js         extracción de texto de PDF sin IA: pdftotext (principal) + pdf.js (respaldo), página a página, y huella sha256
   lib/fichas.js      limpieza del texto, bloques (definiciones, resultados, ejercicios), Markdown de la ficha y preguntas (todo puro)
   lib/detectar.js    tema y número de un archivo: enlace que ya existe, primera página («Tema N. Título») o nombre (Tema_2_, T1_)
@@ -291,10 +291,10 @@ Cuadro `js/views/examen-antiguo.js` para hacer en papel un examen real de otros 
 - **U14, cierre de cuatrimestre y expediente:** necesita saber cuándo acaba el cuatrimestre y empiezan los finales, convocatorias ordinaria/extraordinaria, y campos nuevos (`convocatoria`, `nota_final`) en `asignaturas/`. Depende también de la nota final por asignatura (U1).
 
 ### Validador de notas (propuesta 9, solo lectura)
-`node tools/validar.js [carpeta-vault]` (sin argumento: `DBT_VAULT` o el vault de siempre) recorre `asignaturas, temas, examenes, sesiones, notas, repaso, fichas` y lista, agrupado por tipo de problema: YAML inválido o sin cabecera, `tipo` que no coincide con la carpeta, claves requeridas ausentes o vacías, claves desconocidas (aviso), valores raros (fecha mal formada, `curso` no entero, `proximo_repaso` inválido, enums…) y enlaces `asignatura`/`tema` a notas que no existen. No escribe nada ni gasta tokens. Código de salida: 0 sin errores (los avisos no cuentan), 1 con errores, 2 si no existe el vault. El esquema está en `tools/esquema.js` (sacado de `plantillas/`, `CLAUDE.md` y de lo que escribe la web); reutiliza `server/lib/vault.js` solo con `require`. Pruebas: `test/validar.test.js`.
+`node tools/validar.js [carpeta-vault]` (sin argumento: `DBT_VAULT` o `C:\Vault`) recorre `asignaturas, temas, examenes, sesiones, notas, repaso, fichas` y lista, agrupado por tipo de problema: YAML inválido o sin cabecera, `tipo` que no coincide con la carpeta, claves requeridas ausentes o vacías, claves desconocidas (aviso), valores raros (fecha mal formada, `curso` no entero, `proximo_repaso` inválido, enums…) y enlaces `asignatura`/`tema` a notas que no existen. No escribe nada ni gasta tokens. Código de salida: 0 sin errores (los avisos no cuentan), 1 con errores, 2 si no existe el vault. El esquema está en `tools/esquema.js` (sacado de `plantillas/`, `CLAUDE.md` y de lo que escribe la web); reutiliza `server/lib/vault.js` solo con `require`. Pruebas: `test/validar.test.js`.
 
 ### Pruebas
-Desde `DashBoardTelco/web/`: `node --test --test-concurrency=1 "test/*.test.js"`. Cada prueba de servidor arranca su propio servidor en el **3001** contra un vault temporal (`DBT_VAULT`) y lo para al acabar; si el 3001 está ocupado, falla. Nunca toca el 3000 ni el vault real (solo lee `raw/` y `DashBoardTelco/temas/`). Los textos de `test/datos/` (`Tema_1_Logica.txt`, `Problemas_Tema_1.txt`, `ejemplo.pdf`) son de ejemplo, escritos a mano, sin contenido de clase. Las pruebas que extraen PDF reales de `raw/` (`pdf`, `detectar` «8 PDF actuales», `procesar`, `procesar-interno`) se saltan solas si no está `raw/Algebra/Tema_1_Logica.pdf` (p. ej. en un clon del repositorio sin vault): `SIN_RAW` en `test/ayuda.js`.
+Desde `web/` del repositorio (`C:\Proyectos\DashBoardTelco\web`): `node --test --test-concurrency=1 "test/*.test.js"`. Cada prueba de servidor arranca su propio servidor en el **3001** contra un vault temporal (`DBT_VAULT`) y lo para al acabar; si el 3001 está ocupado, falla. Nunca toca el 3000 ni el vault real (solo lee `raw/` y `DashBoardTelco/temas/`). Los textos de `test/datos/` (`Tema_1_Logica.txt`, `Problemas_Tema_1.txt`, `ejemplo.pdf`) son de ejemplo, escritos a mano, sin contenido de clase. Las pruebas que extraen PDF reales de `raw/` (`pdf`, `detectar` «8 PDF actuales», `procesar`, `procesar-interno`) se saltan solas si no está `raw/Algebra/Tema_1_Logica.pdf` (p. ej. en un clon del repositorio sin vault): `SIN_RAW` en `test/ayuda.js`.
 
 ### Añadir una vista nueva
 1. Servidor (si necesita datos o acciones propias): crea `server/routes/<vista>.js` que exporte `[{ metodo, ruta, manejar, escritura? }]` y añádelo a `RUTAS` en `server.js`. En las rutas de lectura, `manejar(req, res, url)` responde; en las de escritura, devuelve el mensaje de texto.
@@ -309,13 +309,13 @@ Desde `DashBoardTelco/web/`: `node --test --test-concurrency=1 "test/*.test.js"`
 
 ## Copia de seguridad
 
-`copia/copia-vault.ps1` copia `C:\Vault` a `.copias/AAAA-MM-DD/` (robocopy; excluye `.copias`, `graphify-out/cache`, `node_modules`, `.git`), conserva las 14 más recientes y anota el resultado en `.copias/copia.log`. Aborta si 15 copias no caben dejando 10 GB libres. Está en el mismo disco C:, por lo que no protege de un fallo de disco. Restaurar: copiar la carpeta de la fecha sobre `C:\Vault`. A mano: `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Vault\DashBoardTelco\web\copia\copia-vault.ps1`. No es parte del servidor ni de `public/`.
+`copia/copia-vault.ps1` copia `C:\Vault` a `C:\Proyectos\DashBoardTelco\web\.copias\AAAA-MM-DD\` (junto al código, no dentro del vault; robocopy; excluye `.copias`, `graphify-out/cache`, `node_modules`, `.git`), conserva las 14 más recientes y anota el resultado en `.copias/copia.log`. Aborta si 15 copias no caben dejando 10 GB libres. Está en el mismo disco C:, por lo que no protege de un fallo de disco. Restaurar: copiar la carpeta de la fecha sobre `C:\Vault`. A mano: `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Proyectos\DashBoardTelco\web\copia\copia-vault.ps1`. La tarea programada `CopiaVault` ejecuta ese mismo script. No es parte del servidor ni de `public/`.
 
 - **Esc-G (propuesta 10)**: al regenerar una ficha «cambiada» (el archivo de `raw/` ya no coincide con su huella) la ficha antigua se mueve a `papelera/` como `AAAA-MM-DD HHMMSS fichas - <nombre>.md` (nunca se borra) y la nueva conserva el nombre original, así que los `[[enlaces]]` de los temas siguen valiendo; antes quedaba la antigua y se creaba «nombre (2)». Si el destino ya existe en la papelera (409), esa ficha antigua no se mueve, se avisa y la nueva toma «(2)». `limpio()` (`server/lib/util.js`) recorta los nombres a 80 caracteres (sin espacios ni puntos finales) para no pasar del límite de rutas de Windows; los nombres de hasta 80 no cambian, y si dos recortados chocan, `crearSinPisar` añade «(2)». `enlaces.ambiguos(idx)` devuelve `[{ nombre, rutas, elegida }]` de los nombres que coinciden con varios archivos; `resolver()` sigue eligiendo la primera ruta alfabética. No se avisa aún en el grafo. Pruebas: `test/limite-ambiguos.test.js` y `procesar.test.js`.
 
 ## Aviso de copia de seguridad
 
-`GET /api/copia` (`server/routes/copia.js`) lee `web/.copias/estado.json` (lo escribe `copia/copia-vault.ps1`) y devuelve solo `{existe, fecha, resultado, mensaje, dias}` (`dias` = días desde `fecha`); sin archivo o ilegible, `{existe:false}`. Nunca expone rutas ni lista `.copias/` (la web solo sirve `public/`). `public/js/lib/copia.js` lo consulta al cargar y cada hora y muestra un banner discreto arriba (`#aviso-copia`) si no existe, el resultado no es `OK` o `dias` > 3: «La copia de seguridad no se hace desde hace N días» / «Última copia ABORTADO: …». «Ocultar por hoy» guarda la fecha en `localStorage` (`dbt.copia.oculta`, con try/catch). Pruebas: `test/copia-estado.test.js`.
+`GET /api/copia` (`server/routes/copia.js`) lee `.copias/estado.json` de la carpeta `web/` del repositorio, o la de `DBT_COPIAS` (lo escribe `copia/copia-vault.ps1`) y devuelve solo `{existe, fecha, resultado, mensaje, dias}` (`dias` = días desde `fecha`); sin archivo o ilegible, `{existe:false}`. Nunca expone rutas ni lista `.copias/` (la web solo sirve `public/`). `public/js/lib/copia.js` lo consulta al cargar y cada hora y muestra un banner discreto arriba (`#aviso-copia`) si no existe, el resultado no es `OK` o `dias` > 3: «La copia de seguridad no se hace desde hace N días» / «Última copia ABORTADO: …». «Ocultar por hoy» guarda la fecha en `localStorage` (`dbt.copia.oculta`, con try/catch). Pruebas: `test/copia-estado.test.js`.
 
 ## JSON más pequeño y condicional (informe de escalabilidad, propuesta 4)
 

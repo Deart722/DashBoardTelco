@@ -6,15 +6,15 @@
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File copia-vault.ps1
 # Parametros opcionales (solo para pruebas; por defecto copia C:\Vault real):
 #   -Origen <ruta>  -Copias <ruta>  -Conservar <n>  -HolguraGB <n>
+# Las copias van a C:\Proyectos\DashBoardTelco\web\.copias (junto al codigo, fuera del vault); el vault es solo el origen.
 param(
     [string]$Origen = 'C:\Vault',
-    [string]$Copias = '',
+    [string]$Copias = 'C:\Proyectos\DashBoardTelco\web\.copias',
     [int]$Conservar = 14,
     [double]$HolguraGB = 10
 )
 $ErrorActionPreference = 'Stop'
 $Origen = $Origen.TrimEnd('\')
-if (-not $Copias) { $Copias = Join-Path $Origen 'DashBoardTelco\web\.copias' }
 $Copias   = $Copias.TrimEnd('\')
 $Log      = Join-Path $Copias 'copia.log'
 $Estado   = Join-Path $Copias 'estado.json'
@@ -54,7 +54,7 @@ try {
     }
 
     # Copia diaria sin raw\. /E incluye vacias; /XD excluye carpetas (ruta completa o nombre).
-    $xd = @($RawOrg, $Copias, (Join-Path $Origen 'DashBoardTelco\web\.copias'), (Join-Path $Origen 'graphify-out\cache'), 'node_modules', '.git')
+    $xd = @($RawOrg, $Copias, (Join-Path $Origen '.git'), (Join-Path $Origen 'graphify-out\cache'), 'node_modules', '.git')
     robocopy $Origen $Destino /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP /XD @xd | Out-Null
     $rc = $LASTEXITCODE
     if ($rc -gt 7) { Fin 'ERROR' "robocopy (copia diaria) codigo $rc -> $Hoy" $rc }

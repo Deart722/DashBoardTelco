@@ -27,6 +27,8 @@ start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i 
 echo DashBoardTelco en %URL%
 echo Cierra esta ventana para pararlo.
 echo.
+rem El vault (las notas) vive fuera del repositorio; DBT_VAULT lo indica al servidor
+if "%DBT_VAULT%"=="" set "DBT_VAULT=C:\Vault"
 cd /d "%~dp0..\server"
 node server.js
 if errorlevel 1 pause

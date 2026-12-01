@@ -8,7 +8,7 @@ const { execFileSync } = require("node:child_process");
 const { combinar, extraerPaginas, huella, necesitaPdfjs } = require("../server/lib/pdf");
 const { SIN_RAW } = require("./ayuda");
 
-const RAW = path.resolve(__dirname, "..", "..", "..", "raw"); // solo lectura
+const RAW = require("./ayuda").RAW_REAL; // solo lectura
 const CONJUNTOS = path.join(RAW, "Algebra", "Tema_2_Conjuntos.pdf");
 const BCD = path.join(RAW, "Electrónica digital", "Apuntes BCD.pdf");
 

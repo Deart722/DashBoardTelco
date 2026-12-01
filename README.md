@@ -16,11 +16,10 @@ Panel de estudio local para un vault de Obsidian. Una web en tu ordenador que le
 
 ## Instalación
 
-La web espera estar en `<vault>/DashBoardTelco/web/` y lee `<vault>/raw/` y `<vault>/wiki/`. Clona el repositorio **dentro de tu vault** con el nombre `DashBoardTelco`:
+El código vive **fuera del vault** y lee las notas de `<vault>/DashBoardTelco/`, además de `<vault>/raw/` y `<vault>/wiki/`. Clona el repositorio donde quieras (por ejemplo `C:\Proyectos\DashBoardTelco`) e indica dónde está tu vault con la variable `DBT_VAULT` (sin ella, `C:\Vault` en Windows y `~/Vault` en Linux y macOS):
 
 ```powershell
-cd C:\ruta\a\tu\Vault
-git clone https://github.com/Deart722/DashBoardTelco.git DashBoardTelco
+git clone https://github.com/Deart722/DashBoardTelco.git C:\Proyectos\DashBoardTelco
 ```
 
 ## Abrirlo con doble clic
@@ -28,7 +27,7 @@ git clone https://github.com/Deart722/DashBoardTelco.git DashBoardTelco
 - **Windows**: doble clic en `web/lanzar/DashBoardTelco.cmd`. Arranca el servidor en una ventana y abre la página en tu navegador en cuanto responde. Si ya estaba en marcha, solo abre la página. Para pararlo, cierra esa ventana.
 - **Acceso directo** en el escritorio y en el menú Inicio: clic derecho en `web/lanzar/crear-acceso-directo.ps1` → «Ejecutar con PowerShell». La ventana del servidor se abre minimizada.
 - **Linux y macOS**: `web/lanzar/dashboardtelco.sh`.
-- **A mano**: `cd DashBoardTelco/web/server` y `node server.js`; después abre http://localhost:3000.
+- **A mano**: `cd web/server` y `node server.js` (con `DBT_VAULT` si tu vault no es el de por defecto); después abre http://localhost:3000.
 
 Las carpetas de datos (`asignaturas/`, `temas/`, `examenes/`…) se van creando cuando añades cosas desde la web.
 
@@ -86,14 +85,14 @@ Lo que hace cada opción, los endpoints y las reglas internas se explican en **[
 | Variable | Para qué |
 |----------|----------|
 | `PORT` | Puerto del servidor (por defecto, 3000). |
-| `DBT_VAULT` | Otra raíz del vault (sobre todo para pruebas). |
+| `DBT_VAULT` | Raíz del vault (donde están `DashBoardTelco/`, `raw/` y `wiki/`). Sin ella: `C:\Vault` en Windows, `~/Vault` en el resto. |
 | `DBT_PDFTOTEXT` | Ruta a `pdftotext`, si no está en el lugar de siempre ni en el `PATH`. |
 | `DBT_PUERTO_PRUEBA` | Puerto de las pruebas (por defecto, 3001). |
 
 ## Pruebas
 
 ```powershell
-cd DashBoardTelco\web
+cd web
 node --test --test-concurrency=1 "test/*.test.js"
 ```
 
