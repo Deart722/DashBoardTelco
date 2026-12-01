@@ -1,0 +1,127 @@
+// Cliente mínimo de la API de GitHub para la web remota: lee el JSON del panel y lee/escribe notas.
+// Módulo de navegador (sin dependencias); también corre en Node con un fetch inyectado.
+import { ErrorNota, CAMBIO } from "../nucleo/error.js";
+
+const API = "https://api.github.com";
+const MSG_TOKEN = "El token no es válido o no tiene permiso sobre el repositorio; vuelve a conectar este dispositivo.";
+const MSG_RED = "No hay conexión con GitHub. Comprueba la conexión e inténtalo de nuevo.";
+const MSG_EXISTE = "Ya existe; no se sobrescribe.";
+
+const codificarRuta = (ruta) => String(ruta).split("/").map(encodeURIComponent).join("/");
+
+// UTF-8 <-> base64 sin Buffer, por trozos para que los archivos grandes no revienten la pila.
+function aBase64(texto) {
+  const bytes = new TextEncoder().encode(texto);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+function deBase64(b64) {
+  const bin = atob(String(b64).replace(/\s+/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+}
+
+export function crearClienteGitHub({ repo, token, fetch = globalThis.fetch }) {
+  const base = `${API}/repos/${repo}`;
+
+  // Una petición: errores de red y de token se traducen aquí; el resto de estados los decide quien llama.
+  async function pedir(metodo, ruta, { cuerpo, accept = "application/vnd.github+json" } = {}) {
+    const cabeceras = {
+      Authorization: `Bearer ${token}`,
+      Accept: accept,
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    const opts = { method: metodo, headers: cabeceras };
+    if (cuerpo !== undefined) {
+      cabeceras["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(cuerpo);
+    }
+    let r;
+    try { r = await fetch(base + ruta, opts); }
+    catch { throw new ErrorNota(0, MSG_RED); }
+    if (r.status === 401 || r.status === 403) throw new ErrorNota(401, MSG_TOKEN);
+    return r;
+  }
+
+  async function mensajeDe(r) {
+    try { const j = await r.json(); if (j && j.message) return String(j.message); } catch { /* sin cuerpo */ }
+    return "";
+  }
+  async function fallar(r, contexto) {
+    const m = await mensajeDe(r);
+    throw new ErrorNota(r.status, `GitHub respondió ${r.status} al ${contexto}${m ? ": " + m : "."}`);
+  }
+  async function json(r, contexto) {
+    if (!r.ok) await fallar(r, contexto);
+    return r.json();
+  }
+
+  async function leerPanel(nombre) {
+    const r = await pedir("GET", `/contents/${codificarRuta(nombre)}?ref=panel`, { accept: "application/vnd.github.raw" });
+    if (r.status === 404) return null;
+    if (!r.ok) await fallar(r, "leer el panel");
+    return r.json();
+  }
+
+  async function leerArchivo(ruta) {
+    const r = await pedir("GET", `/contents/${codificarRuta(ruta)}`);
+    if (r.status === 404) throw new ErrorNota(404, "No existe la nota.");
+    const j = await json(r, "leer la nota");
+    return { texto: deBase64(j.content || ""), sha: j.sha };
+  }
+
+  async function ponerArchivo(ruta, texto, sha, mensaje) {
+    const cuerpo = { message: mensaje, content: aBase64(texto) };
+    if (sha) cuerpo.sha = sha;
+    const r = await pedir("PUT", `/contents/${codificarRuta(ruta)}`, { cuerpo });
+    if (r.status === 409 || r.status === 422) throw new ErrorNota(409, sha ? CAMBIO : MSG_EXISTE);
+    const j = await json(r, "guardar la nota");
+    return j.content.sha;
+  }
+
+  async function borrarArchivo(ruta, sha, mensaje) {
+    const r = await pedir("DELETE", `/contents/${codificarRuta(ruta)}`, { cuerpo: { message: mensaje, sha } });
+    if (r.status === 409 || r.status === 422) throw new ErrorNota(409, CAMBIO);
+    await json(r, "borrar la nota");
+  }
+
+  // Un intento de commit atómico sobre la punta actual de main. Devuelve true si se actualizó la rama
+  // y false si la rama había avanzado (la actualización de la referencia no fue de avance rápido).
+  async function intentarCommit(cambios, mensaje) {
+    const ref = await json(await pedir("GET", "/git/ref/heads/main"), "leer la rama");
+    const punta = ref.object.sha;
+    const commit = await json(await pedir("GET", `/git/commits/${punta}`), "leer el commit");
+    const tree = cambios.map((c) => c.texto === null
+      ? { path: c.ruta, mode: "100644", type: "blob", sha: null }
+      : { path: c.ruta, mode: "100644", type: "blob", content: c.texto });
+    const arbol = await json(await pedir("POST", "/git/trees", { cuerpo: { base_tree: commit.tree.sha, tree } }), "crear el árbol");
+    const nuevo = await json(await pedir("POST", "/git/commits", { cuerpo: { message: mensaje, tree: arbol.sha, parents: [punta] } }), "crear el commit");
+    const r = await pedir("PATCH", "/git/refs/heads/main", { cuerpo: { sha: nuevo.sha, force: false } });
+    if (r.status === 409 || r.status === 422) return false;
+    if (!r.ok) await fallar(r, "actualizar la rama");
+    return true;
+  }
+
+  // sha actual de un archivo en la rama por defecto (null si no existe).
+  async function shaActual(ruta) {
+    const r = await pedir("GET", `/contents/${codificarRuta(ruta)}`);
+    if (r.status === 404) return null;
+    const j = await json(r, "comprobar la nota");
+    return j.sha;
+  }
+
+  async function commitVarios(cambios, mensaje) {
+    if (await intentarCommit(cambios, mensaje)) return;
+    // La rama avanzó: solo se reconstruye si ninguno de los archivos tocados cambió por su lado.
+    for (const c of cambios) {
+      if ((await shaActual(c.ruta)) !== c.shaEsperado) throw new ErrorNota(409, CAMBIO);
+    }
+    if (!(await intentarCommit(cambios, mensaje))) throw new ErrorNota(409, CAMBIO);
+  }
+
+  return { leerPanel, leerArchivo, ponerArchivo, borrarArchivo, commitVarios };
+}
