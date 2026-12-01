@@ -43,16 +43,17 @@ server/
   lib/http.js        errores con código, respuestas JSON, comprobación de origen, archivos estáticos (Cache-Control: no-cache)
   lib/vault.js       leer notas (el frontmatter lo lee js/nucleo/frontmatter.js), reunir datos, vigilar carpetas, crear notas sin sobrescribir, listar la papelera
   lib/eventos.js     avisos en vivo al navegador (/api/events)
-  lib/util.js        limpieza de nombres, números y fechas
+  lib/util.js        limpieza de nombres, números y fechas (las puras vienen de js/nucleo/util.js; aquí quedan limpioConExt y dentro, que usan node:path)
+  lib/almacen-disco.js  `almacenDisco`: la interfaz Almacen (js/nucleo/almacen.js) sobre el disco; versión = mtime; solo escribe en DashBoardTelco/<carpeta>/ y solo borra dentro de papelera/
   lib/enlaces.js     grafo de [[enlaces]] de las notas, sin LLM
   routes/datos.js    GET /api/data (con ETag), /api/raw, /api/papelera y /api/events (borrar o vaciar la papelera: routes/editar.js)
   routes/ficha.js    GET /api/ficha?archivo= (ejercicios de una ficha)
   routes/pdf.js      GET /api/pdf?ruta=raw/….pdf (bytes de un PDF de raw/ para el visor del examen antiguo; solo lectura, solo PDFs dentro de raw/)
   routes/importar.js POST /api/importar/vista (solo lee) y /api/importar (crea lo confirmado); lib/importar.js: lectores .csv/.xlsx y detección de cabeceras
   routes/datos.js    (además) resuelve los apuntes y ejercicios de cada tema y calcula las listas de archivos de raw/ (todos y los que no tienen tema)
-  routes/anadir.js   POST /api/asignatura, /api/tema, /api/examen, /api/archivo (?tema=&tipo=apuntes|ejercicios o ?fecha=<nota>, con &mtime= de esa nota), /api/asignar (con mtime del tema), /api/pregunta, /api/sesion, /api/calificacion
+  routes/anadir.js   POST /api/asignatura, /api/tema, /api/examen, /api/archivo (?tema=&tipo=apuntes|ejercicios o ?fecha=<nota>, con &mtime= de esa nota), /api/asignar (con mtime del tema), /api/pregunta, /api/sesion, /api/calificacion; crear notas = operaciones del núcleo sobre almacenDisco; subir y asignar archivos de raw/ se quedan aquí
   routes/grafo.js    GET /api/grafo?fuente=enlaces|graphify (por defecto enlaces); solo lectura
-  routes/editar.js   GET /api/nota, /api/enlazan; POST /api/editar, /api/eliminar, /api/restaurar, /api/quitar-archivo, /api/plan/marcar, /api/plan/tarea, /api/repaso/responder, /api/ejercicio/marcar (con `carpeta: temas | fichas`)
+  routes/editar.js   GET /api/nota, /api/enlazan; POST /api/editar, /api/eliminar, /api/restaurar, /api/quitar-archivo, /api/plan/marcar, /api/plan/tarea, /api/repaso/responder, /api/ejercicio/marcar (con `carpeta: temas | fichas`); cada POST es `operaciones.<op>(almacenDisco, cuerpo)`
 public/
   index.html         menú lateral (escritorio) y barra inferior con «Más» (móvil); favicon.svg es el icono de la pestaña (con los colores de la marca, claro y oscuro)
   css/style.css      estilos ordenados por componentes (índice numerado al principio), con tokens de color (incluidos los tintes de aviso `--warn-bg`, `--danger-bg`, `--accent-bg` y sus bordes `-bd`) y una escala de 6 tamaños de texto
@@ -60,12 +61,12 @@ public/
   vendor/inter/      fuente Inter 5.3.0 (subconjunto latino, licencia OFL-1.1 en LICENSE.txt)
   vendor/lucide/     iconos de lucide-static 1.63.0 en un solo iconos.svg (licencia ISC en LICENSE.txt)
   vendor/js-yaml/    js-yaml 4.1.0 (licencia MIT en LICENSE.txt), copiada aquí para no usar node_modules; la usan el servidor y el navegador a través de js/nucleo/
-  js/nucleo/         núcleo compartido por el servidor (require() de ESM síncrono, Node 24) y el navegador: error.js (`ErrorNota` con `estado`, `CAMBIO`) y frontmatter.js (`separar`, `reescribir`, `anadirALista`, `serializar`)
+  js/nucleo/         núcleo compartido por el servidor (require() de ESM síncrono, Node 24) y el navegador: error.js (`ErrorNota` con `estado`, `CAMBIO`), frontmatter.js (`separar`, `reescribir`, `anadirALista`, `serializar`), notas.js (`interpretarNota`, secciones y casillas), util.js (`limpio`, `limpioConFinal`, `num`, `ymd`, `corta`, `lunesDe`, `fechaValida`), condiciones.js (U2), almacen.js (documentación de la interfaz Almacen, `rutaNota`, nombres de la papelera) y operaciones.js (todas las escrituras de la web como funciones async `(almacen, cuerpo, { hoy })` → mensaje: `editar`, `quitarArchivo`, `archivar`, `eliminar`, `restaurar`, `borrarDePapelera`, `vaciarPapelera`, `responderPregunta`, `marcarPlan`, `tareaPlan`, `marcarEjercicio`, `entregable`, `asignatura`, `tema`, `examen`, `pregunta`, `sesion`, `calificacion`; y `calcularRepaso`). La versión de cada nota (cuerpo `mtime`) es opaca: el mtime en disco o, en GitHub, el SHA; solo se compara con `!==`. Pruebas: `test/operaciones.test.js` con `AlmacenMemoria` (`test/ayuda-almacen.js`)
   js/anadir.js       cuadro «+ Añadir» con pestañas (y la subida de varios archivos que reutiliza Fechas). Las pestañas no llevan numeración; en móvil (≤560 px) van en una sola fila con desplazamiento horizontal y la activa se desplaza a la vista. El pie del formulario (botón de guardar y mensaje de resultado, `.acciones`) es `position:sticky` y queda siempre visible aunque el formulario sea largo. El texto «Orden recomendado…» solo aparece mientras falten asignaturas o temas.
   js/procesar.js     cuadro «Procesar archivos»: vista previa, tema propuesto, preguntas y confirmación
   js/lib/temas.js    avisos de numeración de los temas (huecos y números repetidos)
   js/lib/nota.js     estadoNota(): nota actual, nota necesaria y escenarios por asignatura (U1/U2, puro)
-  server/lib/condiciones.js  validación de las notas mínimas y pesos de la asignatura (U2)
+  server/lib/condiciones.js  validación de las notas mínimas y pesos de la asignatura (U2); reexporta js/nucleo/condiciones.js
 test/                pruebas con node:test (vaults temporales fuera del vault real, servidor en el 3001); datos/ = texto de pdftotext de algunos PDF
   js/editar.js       editar el frontmatter, eliminar (a la papelera) y quitar enlaces a archivos
   js/lib/            dom.js, formato.js, api.js, contexto.js (colores, fechas de la semana, índices), repintado.js (conserva foco, scroll y formularios al repintar)
@@ -142,7 +143,7 @@ Toda escritura sobre una nota que ya existe lleva el `mtime` que la web leyó de
 - `ejercicio/marcar` sigue comprobando la línea y su texto, no el `mtime`.
 
 ### Escrituras atómicas
-Las escrituras sobre una nota que ya existe de `routes/editar.js`, `routes/anadir.js` y `routes/procesar.js` (enlazar la ficha en el tema; editar, quitar archivo, repaso, marcar plan y ejercicios, añadir tarea, enlazar archivos, marcar flojo) pasa por `escribir()` de `lib/vault.js`: escribe en un temporal `.<nota>.md.<pid>-<n>.tmp` de la misma carpeta y lo renombra sobre la nota. Si falla algo, se borra el temporal y la nota queda como estaba (nunca truncada). El temporal no acaba en `.md`, así que las listas de notas (que filtran por `.md`) no lo leen. Crear notas nuevas sigue usando `crearNota` (`wx`, 409 si existe). Prueba: `test/escribir.test.js`. La copia de seguridad de P7 sigue pendiente.
+Las escrituras sobre una nota que ya existe de `routes/editar.js`, `routes/anadir.js` y `routes/procesar.js` (enlazar la ficha en el tema; editar, quitar archivo, repaso, marcar plan y ejercicios, añadir tarea, enlazar archivos, marcar flojo) pasa por `escribir()` de `lib/vault.js` (desde `almacenDisco.escribir`, que antes comprueba la versión): escribe en un temporal `.<nota>.md.<pid>-<n>.tmp` de la misma carpeta y lo renombra sobre la nota. Si falla algo, se borra el temporal y la nota queda como estaba (nunca truncada). El temporal no acaba en `.md`, así que las listas de notas (que filtran por `.md`) no lo leen. Crear notas nuevas usa `almacenDisco.crear` (y «Procesar archivos», `crearNota`), siempre con `wx` (409 si existe). Prueba: `test/escribir.test.js`. La copia de seguridad de P7 sigue pendiente.
 
 ### Caché de notas en el servidor (propuesta 3)
 `GET /api/data` ya no relee ni reparsea todas las notas en cada petición. `lib/vault.js` guarda en un `Map` ruta → `{ mtimeMs, size, nota }` cada nota leída (`leerCarpeta`/`datos`; quien la recibe obtiene una copia superficial, así que añadirle campos no ensucia la caché). Siguen leyéndose en cada petición, por ser baratos, el listado de cada carpeta (`readdir`: crear, borrar o renombrar se ven al instante y las notas desaparecidas salen de la caché), los nombres de `wiki/` y la papelera. Se invalida así:

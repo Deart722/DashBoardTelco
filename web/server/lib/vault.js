@@ -9,6 +9,7 @@ const WIKI = path.join(VAULT, "wiki");
 // El frontmatter (js-yaml incluido) vive en el núcleo compartido con el navegador; require() de un módulo ES es síncrono
 const { separar, anadirALista } = require("../../public/js/nucleo/frontmatter.js");
 const { interpretarNota, seccionDe, rangoSeccion, anadirCasilla, anadirEjercicio, anadirArchivo } = require("../../public/js/nucleo/notas.js");
+const { entradaPapelera } = require("../../public/js/nucleo/almacen.js");
 // js-yaml ya está cargado: se conserva la función por compatibilidad con quien la llama al arrancar
 async function iniciar() {}
 
@@ -151,16 +152,11 @@ function escribir(ruta, texto) {
 
 const existeAsig = (a) => a && fs.existsSync(path.join(BASE, "asignaturas", a + ".md"));
 
-// Papelera: cada nota eliminada se guarda como «AAAA-MM-DD HHMMSS <carpeta> - <nombre>.md»; así se sabe a qué carpeta devolverla
-const PAPELERA_RE = new RegExp("^(\\d{4}-\\d{2}-\\d{2}) (\\d{2})(\\d{2})(\\d{2}) (?:(" + CARPETAS.join("|") + ") - )?(.+)\\.md$");
+// Papelera: cada nota eliminada se guarda como «AAAA-MM-DD HHMMSS <carpeta> - <nombre>.md»; el nombre lo interpreta el núcleo
 function leerPapelera() {
   let lista = [];
   try { lista = fs.readdirSync(PAPELERA).filter((f) => f.toLowerCase().endsWith(".md")); } catch { return []; }
-  return lista.map((f) => {
-    const m = f.match(PAPELERA_RE);
-    // Sin carpeta en el nombre (formato antiguo o puesto a mano): se lista, pero no se puede restaurar desde la web
-    return m ? { archivo: f.slice(0, -3), fecha: m[1] + " " + m[2] + ":" + m[3] + ":" + m[4], carpeta: m[5] || null, nombre: m[6] } : { archivo: f.slice(0, -3), fecha: "", carpeta: null, nombre: f.slice(0, -3) };
-  }).sort((a, b) => b.archivo.localeCompare(a.archivo));
+  return lista.map(entradaPapelera).sort((a, b) => b.archivo.localeCompare(a.archivo));
 }
 
 module.exports = { version, invalidar, alInvalidar, alBarrer, barrer, leerPapelera, iniciar, separar, seccionDe, rangoSeccion, anadirCasilla, anadirEjercicio, leerNota, leerCarpeta, datos, vigilar, crearNota, escribir, existeAsig, anadirArchivo, anadirALista };

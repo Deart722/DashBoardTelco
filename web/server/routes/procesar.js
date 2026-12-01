@@ -191,14 +191,14 @@ function archivarFichasAntiguas(nombres, avisos) {
 }
 
 // Tema elegido en la vista previa: enlazar a uno existente, crear uno nuevo o ninguno
-function resolverTema(a, t, avisos) {
+async function resolverTema(a, t, avisos) {
   if (!t || t.accion === "ninguno") return null;
-  if (t.accion === "enlazar") return { nombre: anadir.temaDe(a, t.tema ?? t.nombre), mtime: t.mtime };
+  if (t.accion === "enlazar") return { nombre: await anadir.temaDe(a, t.tema ?? t.nombre), mtime: t.mtime };
   if (t.accion === "crear") {
     const titulo = limpio(t.titulo || "Tema " + t.numero);
     const nombre = limpio(a + " - " + titulo);
     if (fs.existsSync(path.join(BASE, "temas", nombre + ".md"))) { avisos.push("Ya existía el tema " + nombre + "; se usa ese."); return { nombre }; }
-    anadir.crearTemas(a, [titulo], t.numero);
+    await anadir.crearTemas(a, [titulo], t.numero);
     return { nombre, nuevo: true };
   }
   throw new Err(400, "Acción de tema no válida.");
@@ -223,7 +223,7 @@ async function confirmar(req) {
       if (x.error) { avisos.push(x.aviso); continue; }
       // Ya procesado pero sin enlazar (p. ej. tras un 409): no se crea otra ficha; se enlaza la que hay si se elige tema
       if (x.estado === "procesado" && (!pedido.tema || pedido.tema.accion === "ninguno")) { avisos.push(nombreArchivo + ": ya estaba procesado"); continue; }
-      const tema = resolverTema(a, pedido.tema, avisos);
+      const tema = await resolverTema(a, pedido.tema, avisos);
       if (tema?.nuevo) hechos.temas.push(tema.nombre);
       let ficha = x.estado === "procesado" ? x.ficha : null;
       if (!ficha) {
@@ -258,7 +258,7 @@ async function confirmar(req) {
           const p = x.preguntas[i];
           if (!p || existentes.includes(p.pregunta)) continue;
           const cita = x._base.esMd ? (x._base.secciones?.[p.pag - 1] || "") : "pág. " + p.pag;
-          hechos.preguntas.push(anadir.crearPregunta(a, tema.nombre, rel.replace(/\.md$/i, ""), p.pregunta, p.respuesta + "\nFicha: [[" + ficha + "]], " + cita));
+          hechos.preguntas.push(await anadir.crearPregunta(a, tema.nombre, rel.replace(/\.md$/i, ""), p.pregunta, p.respuesta + "\nFicha: [[" + ficha + "]], " + cita));
           existentes.push(p.pregunta);
         }
       } else if (Array.isArray(pedido.preguntas) && pedido.preguntas.length) avisos.push(nombreArchivo + ": sin tema, no se crean preguntas");
@@ -277,7 +277,7 @@ async function crearPreguntasTema(req) {
   const b = await leerJSON(req);
   const a = limpio(b.asignatura);
   if (!vault.existeAsig(a)) throw new Err(400, "Elige una asignatura que exista.");
-  const tema = anadir.temaDe(a, b.tema);
+  const tema = await anadir.temaDe(a, b.tema);
   const existentes = new Set(vault.leerCarpeta("repaso").filter((p) => nombreDe(p.tema) === tema).map((p) => p.texto));
   const candidatas = [];
   for (const f of vault.leerCarpeta("fichas").filter((x) => nombreDe(x.tema) === tema)) {
@@ -293,7 +293,8 @@ async function crearPreguntasTema(req) {
     }
   }
   const crear = candidatas.slice(0, LIMITE_PREGUNTAS), quedan = candidatas.length - crear.length;
-  const creadas = crear.map((c) => anadir.crearPregunta(a, tema, c.origen, c.pregunta, c.respuesta));
+  const creadas = [];
+  for (const c of crear) creadas.push(await anadir.crearPregunta(a, tema, c.origen, c.pregunta, c.respuesta)); // una a una: cada P<n> ve la anterior
   if (creadas.length) eventos.avisar("cambio");
   else return "No hay definiciones nuevas para " + tema + (vault.leerCarpeta("fichas").some((x) => nombreDe(x.tema) === tema) ? " (ya tiene una pregunta de cada una)." : ": ninguna ficha enlazada a este tema. Procesa antes sus archivos.");
   return creadas.length + (creadas.length === 1 ? " pregunta creada" : " preguntas creadas") + " en " + tema + " (tocan hoy)." + (quedan ? " Quedan " + quedan + " definiciones más: pulsa otra vez para crear las siguientes." : "");

@@ -41,8 +41,8 @@ async function crear(req) {
   if (!filas.length) throw new Err(400, "No hay filas que crear.");
   let creadas = 0; const saltadas = [];
   for (const f of filas) {
-    try { examen({ tipo: "examen", asignatura: f.asignatura, fecha: f.fecha, hora: f.hora, nombre: f.nombre, peso: f.peso }); creadas++; }
-    catch (e) { saltadas.push((limpio(f.asignatura) || "?") + " " + f.fecha + ": " + (e.code === 409 ? "ya existía" : e.message)); }
+    try { await examen({ tipo: "examen", asignatura: f.asignatura, fecha: f.fecha, hora: f.hora, nombre: f.nombre, peso: f.peso }); creadas++; }
+    catch (e) { saltadas.push((limpio(f.asignatura) || "?") + " " + f.fecha + ": " + ((e.estado ?? e.code) === 409 ? "ya existía" : e.message)); }
   }
   return "Creadas " + creadas + " fechas" + (saltadas.length ? ". Saltadas " + saltadas.length + " (" + saltadas.slice(0, 5).join(" · ") + (saltadas.length > 5 ? " …" : "") + ")" : "") + ".";
 }
