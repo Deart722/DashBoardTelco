@@ -3,15 +3,21 @@
 // La «version» de cada nota es el SHA del blob de Git.
 //
 // Superposición: el panel (datos.json…) tarda un par de minutos en rehacerse tras cada escritura. Cada escritura correcta de este
-// dispositivo se guarda en localStorage («dbt.remoto.superpuestas»: [{ rel, carpeta, archivo, base, sha, texto }]; sha y texto null
-// = la nota ya no está ahí) y se aplica sobre los datos del panel hasta que el panel la refleja, es decir, hasta que la versión
-// del panel para «rel» deja de ser «base» (la que tenía el panel cuando se escribió); entonces se descarta.
-// Una escritura que falla no registra nada. Los mensajes de commit son cortos y no llevan contenido de notas.
+// dispositivo se guarda en localStorage («dbt.remoto.superpuestas»: [{ rel, carpeta, archivo, base, sha, texto, escritos, t }];
+// sha y texto null = la nota ya no está ahí) y se aplica sobre los datos del panel hasta que el panel la refleja:
+//   - base: la versión que tenía el panel cuando este dispositivo escribió por primera vez la nota;
+//   - escritos: los sha que este dispositivo fue escribiendo (el último es «sha»);
+//   - la entrada sigue mientras la versión del panel sea «base» o un sha intermedio de «escritos»; si el panel muestra «sha»
+//     o cualquier otra versión, se descarta. Si los datos no traen la carpeta de la entrada, no se comprueba;
+//   - t: cuándo se escribió (ms); a las TTL_SUPERPUESTAS se descarta siempre, por si el panel nunca llega a reflejarla.
+// Un 404 de la API manda: se descarta la entrada de esa nota. Una escritura que falla no registra nada.
+// Los mensajes de commit son cortos y no llevan contenido de notas.
 import { ErrorNota, CAMBIO } from "../nucleo/error.js";
 import { BASE, PAPELERA, CARPETAS } from "../nucleo/almacen.js";
 import { interpretarNota } from "../nucleo/notas.js";
 
 export const CLAVE_SUPERPUESTAS = "dbt.remoto.superpuestas";
+export const TTL_SUPERPUESTAS = 6 * 60 * 60 * 1000; // 6 horas
 const EN_PAPELERA = "papelera"; // «base» de una nota que el panel lista en la papelera (papelera.json no lleva sha)
 
 // «DashBoardTelco/<carpeta>/<archivo>.md» -> { carpeta, archivo } (carpeta de notas o «papelera»); null para cualquier otra ruta
@@ -22,7 +28,8 @@ function partes(rel) {
 }
 const nombreDe = (rel) => String(rel).split("/").pop().replace(/\.md$/i, "");
 
-export function crearAlmacenGitHub({ cliente, datos = {}, grafo = { enlaces: [] }, papelera = [], raw = [], guardar = globalThis.localStorage }) {
+// «ahora» (ms) se puede inyectar para las pruebas de caducidad.
+export function crearAlmacenGitHub({ cliente, datos = {}, grafo = { enlaces: [] }, papelera = [], raw = [], guardar = globalThis.localStorage, ahora = () => Date.now() }) {
   const rawSet = new Set(raw);
 
   // ---------- Superposición en localStorage ----------
@@ -40,42 +47,59 @@ export function crearAlmacenGitHub({ cliente, datos = {}, grafo = { enlaces: [] 
   }
 
   // Versión que tiene el panel para «rel»: el mtime (sha) de la nota en «d», EN_PAPELERA si papelera.json la lista, o null
-  function versionPanel(e, d = datos) {
-    if (e.carpeta === "papelera") return papelera.some((p) => p.archivo === e.archivo) ? EN_PAPELERA : null;
+  function versionPanel(e, d = datos, pap = papelera) {
+    if (e.carpeta === "papelera") return (pap || []).some((p) => p.archivo === e.archivo) ? EN_PAPELERA : null;
     const n = (d[e.carpeta] || []).find((x) => x.archivo === e.archivo);
     return n ? n.mtime ?? null : null;
   }
-  // Entradas vigentes: descarta (y borra del almacenamiento) las que el panel ya refleja
-  function vigentes(d = datos) {
+  // Versiones del panel con las que la entrada sigue vigente: «base» y los sha intermedios que escribió este dispositivo
+  // (nunca el último «sha»: si el panel ya lo muestra, la entrada sobra)
+  const anteriores = (e) => [e.base, ...(Array.isArray(e.escritos) ? e.escritos : [])].filter((s) => s !== e.sha);
+  function vigente(e, d, pap) {
+    if (!(Number(e.t) > 0) || ahora() - Number(e.t) >= TTL_SUPERPUESTAS) return false;
+    if (e.carpeta !== "papelera" && !Array.isArray(d[e.carpeta])) return true; // esos datos no traen la carpeta: no se puede comprobar
+    return anteriores(e).includes(versionPanel(e, d, pap));
+  }
+  // Entradas vigentes: descarta (y borra del almacenamiento) las caducadas y las que el panel ya refleja
+  function vigentes(d = datos, pap = papelera) {
     const todas = cargar();
-    const quedan = todas.filter((e) => (e.carpeta !== "papelera" && !Array.isArray(d[e.carpeta])) || versionPanel(e, d) === e.base);
+    const quedan = todas.filter((e) => vigente(e, d, pap));
     if (quedan.length !== todas.length) salvar(quedan);
     return quedan;
   }
   const entrada = (rel) => vigentes().find((e) => e.rel === rel);
+  function olvidar(rel) {
+    const todas = cargar(), quedan = todas.filter((e) => e.rel !== rel);
+    if (quedan.length !== todas.length) salvar(quedan);
+  }
 
   // Registra el resultado de una escritura correcta: sha/texto null = la nota ya no está en «rel»
   function registrar(rel, sha, texto) {
     const p = partes(rel);
     if (!p) return;
     const lista = vigentes(), i = lista.findIndex((e) => e.rel === rel);
-    const base = i !== -1 ? lista[i].base : versionPanel(p);
-    const e = { rel, carpeta: p.carpeta, archivo: p.archivo, base, sha, texto };
+    const previa = i !== -1 ? lista[i] : null;
+    const base = previa ? previa.base : versionPanel(p);
+    const escritos = [...(previa && Array.isArray(previa.escritos) ? previa.escritos : []), ...(sha ? [sha] : [])];
+    const e = { rel, carpeta: p.carpeta, archivo: p.archivo, base, sha, texto, escritos, t: ahora() };
     if (i !== -1) lista.splice(i, 1);
     // Si el resultado es lo que ya dice el panel (creada y borrada antes de que el panel la viera), no hace falta entrada
     if (!(base === null && sha === null)) lista.push(e);
     salvar(lista);
   }
 
-  // Versión con la que escribir: si la vista pasa la versión del panel de una nota que este dispositivo ya reescribió, la suya
+  // Versión con la que escribir: si la vista pasa una versión que este dispositivo ya reescribió (la del panel o un sha
+  // intermedio suyo), la última que escribió
   function versionReal(rel, version) {
     const e = entrada(rel);
-    return e && e.sha && version === e.base ? e.sha : version;
+    return e && e.sha && anteriores(e).includes(version) ? e.sha : version;
   }
 
-  // Aplica las entradas vigentes a unos datos del panel (por carpeta); devuelve una copia y no toca «d»
-  function superponer(d) {
-    const lista = vigentes(d), out = { ...d };
+  // Aplica las entradas vigentes a unos datos del panel (por carpeta); devuelve una copia y no toca «d».
+  // «pap»: la lista de papelera.json con la que comprobar las entradas de la papelera (por defecto, la de la creación);
+  // si el adaptador recarga el panel, pasa la nueva.
+  function superponer(d, pap = papelera) {
+    const lista = vigentes(d, pap), out = { ...d };
     for (const e of lista) {
       if (!Array.isArray(d[e.carpeta])) continue;
       if (out[e.carpeta] === d[e.carpeta]) out[e.carpeta] = [...d[e.carpeta]];
@@ -93,13 +117,13 @@ export function crearAlmacenGitHub({ cliente, datos = {}, grafo = { enlaces: [] 
     let r;
     try { r = await cliente.leerArchivo(rel); }
     catch (err) {
-      const e = err.estado === 404 && entrada(rel);
-      if (e && e.sha) return { texto: e.texto, version: e.sha };
+      // La API manda: si dice que no existe, se olvida lo superpuesto de esa nota (mejor «no existe» de más que resucitarla)
+      if (err.estado === 404) olvidar(rel);
       throw err;
     }
-    // Si la API devuelve aún la versión anterior a la que escribió este dispositivo (caché), vale la superpuesta
+    // Si la API devuelve aún una versión anterior a la última que escribió este dispositivo (caché), vale la superpuesta
     const e = entrada(rel);
-    if (e && r.sha === e.base && e.sha !== e.base) {
+    if (e && r.sha !== e.sha && anteriores(e).includes(r.sha)) {
       if (e.sha === null) throw new ErrorNota(404, "No existe la nota.");
       return { texto: e.texto, version: e.sha };
     }

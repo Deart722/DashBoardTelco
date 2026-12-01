@@ -85,7 +85,8 @@ test("tras responder una pregunta, superponer devuelve proximo_repaso nuevo aunq
   assert.equal((await al2.notas("repaso"))[0].proximo_repaso, "2026-01-13");
   const e = superpuestas(guardar);
   assert.equal(e.length, 1);
-  assert.deepEqual({ ...e[0], texto: undefined }, { rel: R("repaso", P1), carpeta: "repaso", archivo: P1, base: "B", sha: "s1", texto: undefined });
+  assert.deepEqual({ ...e[0], texto: undefined, t: undefined }, { rel: R("repaso", P1), carpeta: "repaso", archivo: P1, base: "B", sha: "s1", texto: undefined, escritos: ["s1"], t: undefined });
+  assert.ok(e[0].t > 0);
   // El mensaje de commit es corto y sin contenido de la nota
   const msg = cliente.llamadas.find((l) => l[0] === "ponerArchivo")[3];
   assert.match(msg, /^web: /);
@@ -218,4 +219,74 @@ test("borrar y vaciar la papelera; enlazanA sale del grafo", async () => {
   assert.equal(await op.vaciarPapelera(al, { total: 1, confirmar: true }), "Papelera vaciada: 1 nota borrada definitivamente.");
   assert.deepEqual(await al.listar("DashBoardTelco/papelera"), []);
   assert.equal(cliente.mapa.size, 0);
+});
+
+test("un 404 de la API descarta la entrada superpuesta y da 404 (no resucita una nota borrada en otro sitio)", async () => {
+  const rel = R("repaso", "Asig X - Tema X - P9");
+  const cliente = repoFalso();
+  const guardar = almacenLocal();
+  const al = crearAlmacenGitHub({ cliente, datos: panelCon("B"), grafo: { enlaces: [] }, papelera: [], guardar });
+  await al.crear(rel, PREG);
+  assert.equal((await al.notas("repaso")).length, 2);
+  cliente.mapa.delete(rel); // otro dispositivo la borra antes de que el panel la liste
+  await assert.rejects(al.leer(rel), (e) => e.estado === 404);
+  assert.equal(guardar.getItem(CLAVE), null);
+  assert.equal((await al.notas("repaso")).length, 1);
+  assert.deepEqual(await al.listar("DashBoardTelco/repaso"), [P1 + ".md"]);
+});
+
+test("las entradas caducan a las TTL_SUPERPUESTAS aunque el panel no las refleje", async () => {
+  const { TTL_SUPERPUESTAS } = require("../public/js/remoto/almacen-github.js");
+  assert.equal(TTL_SUPERPUESTAS, 6 * 60 * 60 * 1000);
+  let reloj = 1_000_000;
+  const ahora = () => reloj;
+  const cliente = repoFalso({ [R("repaso", P1)]: { texto: PREG, sha: "B" } });
+  const guardar = almacenLocal();
+  // Datos sin la carpeta «repaso»: no se puede comprobar con el panel, solo caduca
+  const al = crearAlmacenGitHub({ cliente, datos: { temas: [] }, grafo: { enlaces: [] }, papelera: [], guardar, ahora });
+  await al.crear(R("repaso", "Asig X - Tema X - P2"), PREG);
+  await al.escribir(R("repaso", P1), PREG + "x\n", "B");
+  assert.equal(superpuestas(guardar).length, 2);
+  reloj += TTL_SUPERPUESTAS - 1;
+  assert.equal(al.superponer({ temas: [] }).temas.length, 0);
+  assert.equal(superpuestas(guardar).length, 2);
+  reloj += 1;
+  al.superponer({ temas: [] });
+  assert.equal(guardar.getItem(CLAVE), null);
+});
+
+test("s0→s1→s2 en la misma ventana: el panel con s1 mantiene la entrada; con s2 la descarta", async () => {
+  const rel = R("repaso", P1);
+  const cliente = repoFalso({ [rel]: { texto: PREG, sha: "s0" } });
+  const guardar = almacenLocal();
+  const al = crearAlmacenGitHub({ cliente, datos: panelCon("s0"), grafo: { enlaces: [] }, papelera: [], guardar });
+  const t1 = PREG.replace("2026-01-01", "2026-03-01"), t2 = PREG.replace("2026-01-01", "2026-04-01");
+  assert.equal(await al.escribir(rel, t1, "s0"), "s1");
+  assert.equal(await al.escribir(rel, t2, "s1"), "s2");
+  assert.deepEqual(superpuestas(guardar)[0].escritos, ["s1", "s2"]);
+  // El panel se construyó con s1: la superposición (s2) sigue mandando
+  const con1 = al.superponer(panelCon("s1", t1));
+  assert.equal(con1.repaso[0].proximo_repaso, "2026-04-01");
+  assert.equal(con1.repaso[0].mtime, "s2");
+  assert.equal(superpuestas(guardar).length, 1);
+  // Una vista con el panel de s1 escribe con el último sha
+  assert.equal(await al.escribir(rel, t2 + "y\n", "s1"), "s3");
+  assert.deepEqual(cliente.llamadas.filter((l) => l[0] === "ponerArchivo").map((l) => l[2]), ["s0", "s1", "s2"]);
+  // El panel llega al último sha: se descarta
+  const con3 = al.superponer(panelCon("s3", t2 + "y\n"));
+  assert.equal(con3.repaso[0].mtime, "s3");
+  assert.equal(guardar.getItem(CLAVE), null);
+});
+
+test("superponer comprueba la papelera con la lista que se le pasa", async () => {
+  const rel = R("repaso", P1);
+  const cliente = repoFalso({ [rel]: { texto: PREG, sha: "B" } });
+  const guardar = almacenLocal();
+  const al = crearAlmacenGitHub({ cliente, datos: panelCon("B"), grafo: { enlaces: [] }, papelera: [], guardar });
+  await op.eliminar(al, { carpeta: "repaso", archivo: P1, mtime: "B" }, { hoy: new Date(2026, 0, 10, 9, 5, 7) });
+  assert.equal(superpuestas(guardar).length, 2);
+  // Panel recargado: la nota ya no está en repaso y papelera.json la lista → ambas entradas sobran
+  const datosNuevos = { ...panelCon("B"), repaso: [] };
+  al.superponer(datosNuevos, [{ archivo: "2026-01-10 090507 repaso - " + P1 }]);
+  assert.equal(guardar.getItem(CLAVE), null);
 });
