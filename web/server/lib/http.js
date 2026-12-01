@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { HOSTS, PUBLIC } = require("../config");
+const { ErrorNota } = require("../../public/js/nucleo/error.js");
 
 const TIPOS = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 const MAX_JSON = 100 * 1024;
@@ -13,10 +14,10 @@ const responder = (res, code, obj) => { res.writeHead(code, { "Content-Type": TI
 // Responde a un error capturado: los `Err` llevan su código y su mensaje (pensado para el usuario); cualquier otro
 // error es un 500 con mensaje genérico (e.message puede llevar rutas absolutas) y el detalle va solo a la consola.
 function errorHttp(res, e) {
-  const propio = e instanceof Err;
+  const propio = e instanceof Err || e instanceof ErrorNota; // ErrorNota viene del núcleo compartido (lleva `estado`)
   if (!propio) console.error(e);
   if (res.headersSent) return res.end();
-  responder(res, propio ? e.code : 500, { ok: false, error: propio ? e.message : "Error interno del servidor." });
+  responder(res, propio ? e.code ?? e.estado : 500, { ok: false, error: propio ? e.message : "Error interno del servidor." });
 }
 
 // Solo se atiende a localhost: impide que una web ajena lea tus datos mediante DNS rebinding

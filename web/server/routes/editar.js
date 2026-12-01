@@ -10,9 +10,10 @@ const { ymd, corta, lunesDe, dentro } = require("../lib/util");
 const vault = require("../lib/vault");
 const enlaces = require("../lib/enlaces");
 const condiciones = require("../lib/condiciones");
+const { reescribir } = require("../../public/js/nucleo/frontmatter.js");
+const { CAMBIO } = require("../../public/js/nucleo/error.js");
 
 const EDITABLES = ["asignaturas", "temas", "examenes", "repaso", "sesiones", "notas", "fichas"];
-const CAMBIO = "La nota cambió; recarga.";
 
 // Ruta de una nota de una carpeta permitida; siempre dentro de DashBoardTelco/<carpeta>/
 function rutaNota(carpeta, archivo, carpetas = EDITABLES) {
@@ -28,45 +29,8 @@ function comprobarMtime(ruta, mtime) {
   if (typeof mtime !== "number" || fs.statSync(ruta).mtimeMs !== mtime) throw new Err(409, CAMBIO);
 }
 
-// ---------- Frontmatter: reescribir solo unas claves, conservando todo lo demás tal cual ----------
-
+// Frontmatter: reescribir solo unas claves, conservando todo lo demás tal cual (núcleo compartido con el navegador)
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const SIN_COMILLAS = new Set(["acierto", "fallo", "cursando", "aprobada", "archivada"]); // `ultimo` (repaso) y `estado` de las asignaturas: sin comillas, como en las plantillas
-const escalar = (v) => (typeof v === "string" ? (FECHA.test(v) || SIN_COMILLAS.has(v) ? v : JSON.stringify(v)) : String(v));
-function serializar(clave, v) {
-  if (Array.isArray(v)) return v.length ? [clave + ":", ...v.map((x) => "  - " + escalar(x))] : [clave + ": []"];
-  if (v === null) return [clave + ":"];
-  return [clave + ": " + escalar(v)];
-}
-
-function cabecera(texto) {
-  const m = texto.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  if (!m) throw new Err(400, "La nota no tiene cabecera YAML.");
-  return { m, ini: m[0].indexOf(m[1]) };
-}
-
-// Devuelve el texto con las claves de «cambios» reescritas; el resto de líneas del frontmatter y el cuerpo quedan igual.
-// Con anadir = true, las claves que no estén se añaden al final del frontmatter (si no, es un error).
-function reescribir(texto, cambios, anadir = false) {
-  const { m, ini } = cabecera(texto);
-  const eol = m[1].includes("\r\n") ? "\r\n" : "\n";
-  const l = m[1].split(/\r?\n/);
-  for (const [clave, v] of Object.entries(cambios)) {
-    const i = l.findIndex((x) => x.startsWith(clave + ":"));
-    if (i === -1 && anadir) { l.push(...serializar(clave, v)); continue; }
-    if (i === -1) throw new Err(400, "La clave «" + clave + "» no está en la nota.");
-    // El valor de la clave ocupa sus líneas siguientes sangradas o de lista («- …»)
-    let j = i + 1; while (j < l.length && (/^\s+\S/.test(l[j]) || /^-(\s|$)/.test(l[j]))) j++;
-    l.splice(i, j - i, ...serializar(clave, v));
-  }
-  const nuevo = texto.slice(0, ini) + l.join(eol) + texto.slice(ini + m[1].length);
-  // Comprobación: el YAML resultante se lee igual que lo que se quería escribir
-  const fm = vault.separar(nuevo).fm;
-  for (const [clave, v] of Object.entries(cambios)) {
-    if (JSON.stringify(fm[clave]) !== JSON.stringify(v)) throw new Err(400, "No se pudo guardar «" + clave + "» con ese valor.");
-  }
-  return nuevo;
-}
 
 function valorValido(v) {
   const ok = (x) => x === null || ["string", "number", "boolean"].includes(typeof x);

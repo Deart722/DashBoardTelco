@@ -41,7 +41,7 @@ server/
   routes/procesar.js GET /api/procesar/vista (vista previa, solo lee), GET /api/procesar/progreso (avance de la vista previa), POST /api/procesar (crea fichas, temas y preguntas confirmados), POST /api/procesar/preguntas
   vendor/pdfjs/      pdf.js 4.10.38 (pdfjs-dist, build legacy; licencia Apache-2.0 en LICENSE.txt), copiado aquí para no usar node_modules
   lib/http.js        errores con código, respuestas JSON, comprobación de origen, archivos estáticos (Cache-Control: no-cache)
-  lib/vault.js       leer frontmatter, reunir datos, vigilar carpetas, crear notas sin sobrescribir, listar la papelera
+  lib/vault.js       leer notas (el frontmatter lo lee js/nucleo/frontmatter.js), reunir datos, vigilar carpetas, crear notas sin sobrescribir, listar la papelera
   lib/eventos.js     avisos en vivo al navegador (/api/events)
   lib/util.js        limpieza de nombres, números y fechas
   lib/enlaces.js     grafo de [[enlaces]] de las notas, sin LLM
@@ -53,13 +53,14 @@ server/
   routes/anadir.js   POST /api/asignatura, /api/tema, /api/examen, /api/archivo (?tema=&tipo=apuntes|ejercicios o ?fecha=<nota>, con &mtime= de esa nota), /api/asignar (con mtime del tema), /api/pregunta, /api/sesion, /api/calificacion
   routes/grafo.js    GET /api/grafo?fuente=enlaces|graphify (por defecto enlaces); solo lectura
   routes/editar.js   GET /api/nota, /api/enlazan; POST /api/editar, /api/eliminar, /api/restaurar, /api/quitar-archivo, /api/plan/marcar, /api/plan/tarea, /api/repaso/responder, /api/ejercicio/marcar (con `carpeta: temas | fichas`)
-  vendor/js-yaml.mjs js-yaml 4.1.0 (licencia MIT en js-yaml.LICENSE.txt), copiada aquí para no usar node_modules
 public/
   index.html         menú lateral (escritorio) y barra inferior con «Más» (móvil); favicon.svg es el icono de la pestaña (con los colores de la marca, claro y oscuro)
   css/style.css      estilos ordenados por componentes (índice numerado al principio), con tokens de color (incluidos los tintes de aviso `--warn-bg`, `--danger-bg`, `--accent-bg` y sus bordes `-bd`) y una escala de 6 tamaños de texto
   js/app.js          carga los datos, pinta la vista de la ruta actual (lista RUTAS) y escucha cambios
   vendor/inter/      fuente Inter 5.3.0 (subconjunto latino, licencia OFL-1.1 en LICENSE.txt)
   vendor/lucide/     iconos de lucide-static 1.63.0 en un solo iconos.svg (licencia ISC en LICENSE.txt)
+  vendor/js-yaml/    js-yaml 4.1.0 (licencia MIT en LICENSE.txt), copiada aquí para no usar node_modules; la usan el servidor y el navegador a través de js/nucleo/
+  js/nucleo/         núcleo compartido por el servidor (require() de ESM síncrono, Node 24) y el navegador: error.js (`ErrorNota` con `estado`, `CAMBIO`) y frontmatter.js (`separar`, `reescribir`, `anadirALista`, `serializar`)
   js/anadir.js       cuadro «+ Añadir» con pestañas (y la subida de varios archivos que reutiliza Fechas). Las pestañas no llevan numeración; en móvil (≤560 px) van en una sola fila con desplazamiento horizontal y la activa se desplaza a la vista. El pie del formulario (botón de guardar y mensaje de resultado, `.acciones`) es `position:sticky` y queda siempre visible aunque el formulario sea largo. El texto «Orden recomendado…» solo aparece mientras falten asignaturas o temas.
   js/procesar.js     cuadro «Procesar archivos»: vista previa, tema propuesto, preguntas y confirmación
   js/lib/temas.js    avisos de numeración de los temas (huecos y números repetidos)

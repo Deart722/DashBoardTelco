@@ -6,19 +6,10 @@ const { dentro } = require("./util");
 const { Err } = require("./http");
 
 const WIKI = path.join(VAULT, "wiki");
-let load, CORE;
-// js-yaml es un módulo ES: se carga una vez al arrancar, antes de leer ninguna nota
-async function iniciar() {
-  const lib = await import("../vendor/js-yaml.mjs");
-  load = lib.load || lib.default.load;
-  CORE = lib.CORE_SCHEMA || lib.default.CORE_SCHEMA; // sin tipo fecha: las fechas se quedan como texto AAAA-MM-DD
-}
-
-// Separa el frontmatter (ya interpretado) del cuerpo de una nota
-function separar(texto) {
-  const m = texto.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  return { fm: m ? load(m[1], { schema: CORE }) || {} : {}, cuerpo: m ? texto.slice(m[0].length) : texto };
-}
+// El frontmatter (js-yaml incluido) vive en el núcleo compartido con el navegador; require() de un módulo ES es síncrono
+const { separar, anadirALista, load, CORE } = require("../../public/js/nucleo/frontmatter.js");
+// js-yaml ya está cargado: se conserva la función por compatibilidad con quien la llama al arrancar
+async function iniciar() {}
 
 function leerNota(ruta, carpeta) {
   const texto = fs.readFileSync(ruta, "utf8");
@@ -245,20 +236,6 @@ function escribir(ruta, texto) {
 
 const existeAsig = (a) => a && fs.existsSync(path.join(BASE, "asignaturas", a + ".md"));
 
-// Añade un enlace a la lista «clave» (archivos, apuntes…) del frontmatter, conservando el resto del texto
-function anadirALista(texto, clave, enlace) {
-  const m = texto.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  if (!m) throw new Error("la nota no tiene cabecera YAML");
-  const item = "  - " + JSON.stringify(enlace);
-  const l = m[1].split(/\r?\n/);
-  const i = l.findIndex((x) => x.startsWith(clave + ":"));
-  if (i === -1) l.push(clave + ":", item);
-  else if (new RegExp("^" + clave + ":\\s*\\[\\s*\\]\\s*$").test(l[i])) l.splice(i, 1, clave + ":", item);
-  else if (new RegExp("^" + clave + ":\\s*$").test(l[i])) { let j = i + 1; while (j < l.length && /^\s+-/.test(l[j])) j++; l.splice(j, 0, item); }
-  else throw new Error("el campo " + clave + " tiene un formato no soportado");
-  const ini = m[0].indexOf(m[1]);
-  return texto.slice(0, ini) + l.join("\n") + texto.slice(ini + m[1].length);
-}
 const anadirArchivo = (texto, enlace) => anadirALista(texto, "archivos", enlace);
 
 // Papelera: cada nota eliminada se guarda como «AAAA-MM-DD HHMMSS <carpeta> - <nombre>.md»; así se sabe a qué carpeta devolverla
