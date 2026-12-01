@@ -1,0 +1,20 @@
+# Lista blanca del repositorio de notas: todo lo del raiz se ignora salvo lo nombrado.
+# El configurador copia este archivo como .gitignore del vault.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/DashBoardTelco/
+!/wiki/
+!/output/
+!/Bienvenido.md
+
+# Aunque esten dentro de una carpeta permitida, nunca se suben
+raw/
+.obsidian/
+graphify-out/
+.claude/
+node_modules/
+*.base
+/DashBoardTelco/web/
+/DashBoardTelco/.git/

@@ -360,3 +360,34 @@ Desde `web/` del repositorio (`C:\Proyectos\DashBoardTelco\web`): `node --test -
 
 ### Construir el panel de la web remota (`tools/construir-panel.js`)
 `node tools/construir-panel.js --vault <dir> --salida <dir>` genera, con el código del servidor y sin servidor ni IA, los JSON que lee la web remota: `datos.json`, `datos-archivo.json`, `grafo.json`, `papelera.json`, `fichas.json` (`{ <ficha>: ejercicios }`), `raw.json` (rutas de `raw/`, `[]` si no hay) y `meta.json` (`{ commit, construido }`). Fija `DBT_VAULT` y `DBT_PANEL=1` antes de cargar el servidor; con `DBT_PANEL=1`, `enlaces.recurso()` marca `soloPC: true` los recursos de `raw/`. El `mtime` de cada nota es el SHA de blob de Git de sus bytes. Solo imprime `Panel: N notas, M fichas, K en papelera`. `routes/datos.js` exporta `construirDatos({ archivo })` y `routes/ficha.js` `detalleFicha(archivo)`. Prueba: `test/construir-panel.test.js`.
+
+## Usar DashBoardTelco fuera de casa
+
+La web publicada en `https://deart722.github.io/DashBoardTelco/` no contiene datos: lee y escribe las notas del repositorio privado `Deart722/dashboardtelco-notas` con un token que guardas en cada dispositivo.
+
+**Qué hace el configurador** (`tools/configurar-remoto.ps1`, se ejecuta una vez desde la terminal: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\configurar-remoto.ps1`; con `-Simular` solo imprime los pasos). Es repetible y pide `S/N` antes de crear el repositorio, de subir y de crear la tarea. Nunca borra nada del vault, nunca sube con `--force` y nunca pide ni guarda el token:
+1. Comprueba `git`, `gh` (con sesión) y Node.
+2. Crea el repositorio privado de notas.
+3. Inicializa `C:\Vault` con `remoto/gitignore-notas.txt` (lista blanca: solo `DashBoardTelco/`, `wiki/`, `output/`, `Bienvenido.md` y `.github/`; nunca `raw/`, `.obsidian/` ni `graphify-out/`), `remoto/gitattributes-notas.txt` y `.github/workflows/panel.yml`.
+4. Muestra carpetas y tamaño y sube.
+5. Activa GitHub Pages (origen: GitHub Actions) en el repositorio público.
+6. Lanza el flujo `panel`.
+7. Crea la tarea programada `SincronizarNotas` (cada 10 minutos y al iniciar sesión, oculta; `tools/sincronizar-notas.ps1`).
+8. Abre `https://github.com/settings/personal-access-tokens/new`: «Solo el repositorio dashboardtelco-notas», «Contents: Read and write», «Metadata: Read».
+
+**A mano, si el configurador falla:**
+1. Crea el repositorio privado `dashboardtelco-notas` en `https://github.com/new` (sin README).
+2. En `C:\Vault`: `git init -b main`, `git config core.autocrlf false`; copia `remoto/gitignore-notas.txt` como `.gitignore`, `remoto/gitattributes-notas.txt` como `.gitattributes` y `remoto/panel.yml` como `.github/workflows/panel.yml`.
+3. `git remote add origin https://github.com/Deart722/dashboardtelco-notas.git`, `git add -A`, revisa con `git status` que no entra `raw/`, `git commit -m "Primer envío"` y `git push -u origin main`.
+4. En el repositorio público: Settings → Pages → Source: GitHub Actions.
+5. En el repositorio de notas: Actions → panel → Run workflow (o `gh workflow run panel.yml -R Deart722/dashboardtelco-notas`).
+6. Crea la tarea `SincronizarNotas` en el Programador de tareas: cada 10 minutos y al iniciar sesión, oculta, sin instancias en paralelo, con la acción `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repositorio>\web\tools\sincronizar-notas.ps1 -Vault C:\Vault -Registro <repositorio>\web\.sync`.
+7. Crea el token (ver paso 8 de arriba).
+
+**En la tablet:** abre la dirección de la web en el navegador, entra en «Conectar» y pega el repositorio y el token. El token queda guardado solo en ese navegador; no lo uses en equipos compartidos. «Desconectar este dispositivo» lo borra.
+
+**Obsidian Git en el móvil (opcional, solo documentado):** instala el plugin Obsidian Git, clona `dashboardtelco-notas` con el mismo token y activa «Pull al abrir» y «Commit y sync cada 10 min». Para usar el panel basta el navegador.
+
+**Solo disponible en casa, con el PC:** Procesar, Importar, Subir archivos, Asignar, PDF, copia de seguridad, grafo graphify y todo lo que depende de `raw/` (en la web remota los archivos de `raw/` aparecen como «Archivo en el PC»).
+
+**Aviso:** el panel remoto se reconstruye uno o dos minutos después de cada subida, así que lo que guardas desde la tablet tarda en verse reflejado en otras pantallas. Si el PC y la tablet cambian la misma nota a la vez, la sincronización se detiene sin subir nada y lo anota en `web/.sync/sync.log`; hay que resolver el conflicto con git u Obsidian.
