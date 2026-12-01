@@ -64,6 +64,7 @@ test("configurar -Simular: lista las acciones en orden y no crea nada", () => {
     assert.match(r.salida, /SIMULACI.N/);
     assert.match(r.salida, /gh repo create Deart722\/dashboardtelco-notas --private/);
     assert.match(r.salida, /gh workflow run panel\.yml -R Deart722\/dashboardtelco-notas/);
+    assert.match(r.salida, /gh run watch --exit-status/);
     assert.match(r.salida, /sincronizar-notas\.ps1"? -Vault .*-Registro .*\.sync/);
     assert.match(r.salida, /https:\/\/deart722\.github\.io\/DashBoardTelco\//);
     assert.match(r.salida, /https:\/\/github\.com\/settings\/personal-access-tokens\/new/);
@@ -112,6 +113,67 @@ test("gitattributes-notas: LF y binarios", () => {
   const lineas = t.split("\n").map((l) => l.trim());
   for (const l of ["* text=auto eol=lf", "*.md text eol=lf", "*.json text eol=lf"]) assert.ok(lineas.includes(l), l);
   for (const e of ["pdf", "png", "jpg", "jpeg", "gif", "webp", "zip", "docx", "pptx", "xlsx"]) assert.ok(lineas.includes(`*.${e} binary`), e);
+});
+
+// Modo real contra un remoto desnudo local (insteadOf), sin gh, sin red y sin navegador
+const ID = { GIT_AUTHOR_NAME: "Prueba", GIT_AUTHOR_EMAIL: "p@example.invalid", GIT_COMMITTER_NAME: "Prueba", GIT_COMMITTER_EMAIL: "p@example.invalid" };
+function escenarioReal(prepararVault) {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "dbt-cfg-real-"));
+  const vault = path.join(raiz, "vault");
+  const bare = path.join(raiz, "remoto.git");
+  fs.mkdirSync(vault);
+  spawnSync("git", ["init", "-q", "--bare", "-b", "main", bare]);
+  const w = (rel, t) => { const p = path.join(vault, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
+  w("DashBoardTelco/asignaturas/A.md", "a\n"); w("wiki/w.md", "w\n"); w("raw/r.md", "r\n"); w(".obsidian/c.json", "{}\n"); w("graphify-out/g.json", "{}\n");
+  if (prepararVault) prepararVault(vault, w);
+  const ejecutar = (respuestas) => {
+    const env = { ...process.env, ...ID, GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `url.${bare.replace(/\\/g, "/")}.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/Deart722/dashboardtelco-notas.git" };
+    const r = spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", SCRIPT, "-Vault", vault, "-SinGh", "-SinNavegador", "-Respuestas", respuestas], { encoding: "utf8", windowsHide: true, env, input: "" });
+    return { codigo: r.status, salida: r.stdout + r.stderr };
+  };
+  const ficheros = () => { const r = spawnSync("git", ["--git-dir", bare, "ls-tree", "-r", "--name-only", "main"], { encoding: "utf8" }); return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : null; };
+  return { vault, ejecutar, ficheros, limpiar: () => fs.rmSync(raiz, { recursive: true, force: true }) };
+}
+const git = (dir, ...a) => spawnSync("git", ["-c", "user.name=P", "-c", "user.email=p@example.invalid", "-C", dir, ...a], { encoding: "utf8" });
+
+test("configurar real: sube al remoto y deja fuera raw/, .obsidian/ y graphify-out/", () => {
+  const e = escenarioReal();
+  try {
+    const r = e.ejecutar("S,S,N");
+    assert.equal(r.codigo, 0, r.salida);
+    assert.match(r.salida, /Notas subidas/);
+    assert.match(r.salida, /Comprobado: raw/);
+    const f = e.ficheros();
+    assert.ok(f, "el remoto tiene main");
+    for (const p of ["DashBoardTelco/asignaturas/A.md", "wiki/w.md", ".github/workflows/panel.yml", ".gitignore", ".gitattributes"]) assert.ok(f.includes(p), p);
+    assert.ok(!f.some((p) => /^(raw|\.obsidian|graphify-out)\//.test(p)), f.join(","));
+    // idempotente: repetir no falla
+    const r2 = e.ejecutar("S,S,N");
+    assert.equal(r2.codigo, 0, r2.salida);
+  } finally { e.limpiar(); }
+});
+
+test("configurar real: un .gitignore distinto conservado impide subir raw/", () => {
+  const e = escenarioReal((v, w) => w(".gitignore", "*.tmp\n"));
+  try {
+    const r = e.ejecutar("S,N,N");
+    assert.equal(r.codigo, 1, r.salida);
+    assert.match(r.salida, /ERROR: Se iban a subir/);
+    assert.match(r.salida, /raw/);
+    assert.ok(!/Comprobado: raw/.test(r.salida));
+    assert.equal(e.ficheros(), null, "no se ha subido nada");
+  } finally { e.limpiar(); }
+});
+
+test("configurar real: raw/ ya rastreado impide subir", () => {
+  const e = escenarioReal((v) => { git(v, "init", "-q", "-b", "main"); git(v, "add", "-f", "raw/r.md"); git(v, "commit", "-q", "-m", "x"); });
+  try {
+    const r = e.ejecutar("S,S,N");
+    assert.equal(r.codigo, 1, r.salida);
+    assert.match(r.salida, /ERROR: Se iban a subir 1 archivos de raw\//);
+    assert.equal(e.ficheros(), null);
+  } finally { e.limpiar(); }
 });
 
 test("el script del configurador no tiene errores de sintaxis (modo real incluido)", () => {
