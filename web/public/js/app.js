@@ -12,6 +12,7 @@ import { contexto } from "./lib/contexto.js";
 import { guardarEstado, restaurarEstado } from "./lib/repintado.js";
 import { iniciarTema } from "./lib/tema.js";
 import { iniciarCopia } from "./lib/copia.js";
+import { iniciarSync } from "./lib/sync.js";
 import { iniciarAnadir, abrirAnadir, actualizarSelects } from "./anadir.js";
 import horizonte from "./views/horizonte.js";
 import calendario from "./views/calendario.js";
@@ -186,7 +187,7 @@ iniciarTema();
 // «Saltar al contenido»: lleva el foco a <main> sin cambiar la ruta (un #ancla normal dispararía hashchange)
 document.querySelector(".saltar").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("contenido").focus(); });
 iniciarAnadir();
-if (!modoRemoto()) iniciarCopia(); // el registro de la copia de seguridad está en el PC
+if (!modoRemoto()) { iniciarCopia(); iniciarSync(); } // los registros de la copia y de la sincronización están en el PC
 pintarMenu(rutaActual(), null, null);
 if (location.hash === "#anadir") cargar().then(() => abrirAnadir()); else cargar();
 if (modoRemoto()) iniciarRemoto(); else iniciarSSE();

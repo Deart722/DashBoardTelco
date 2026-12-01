@@ -7,7 +7,7 @@ const vault = require("./lib/vault");
 const eventos = require("./lib/eventos");
 
 // Para añadir una vista: crea routes/<vista>.js que exporte [{ metodo, ruta, manejar, escritura? }] y añádelo aquí
-const RUTAS = [...require("./routes/datos"), ...require("./routes/ficha"), ...require("./routes/anadir"), ...require("./routes/grafo"), ...require("./routes/editar"), ...require("./routes/procesar"), ...require("./routes/copia"), ...require("./routes/importar"), ...require("./routes/pdf")];
+const RUTAS = [...require("./routes/datos"), ...require("./routes/ficha"), ...require("./routes/anadir"), ...require("./routes/grafo"), ...require("./routes/editar"), ...require("./routes/procesar"), ...require("./routes/copia"), ...require("./routes/sync"),...require("./routes/importar"), ...require("./routes/pdf")];
 
 async function atenderEscritura(ruta, req, res, url) {
   try {

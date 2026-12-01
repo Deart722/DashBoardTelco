@@ -1,0 +1,102 @@
+# Sincroniza el vault con GitHub sin Obsidian (sin IA, solo git).
+#  1. git pull --rebase --autostash. Si falla, git rebase --abort, escribe ERROR y sale sin subir nada.
+#  2. Escribe DashBoardTelco\raw-indice.json (lista ordenada de los archivos de raw\; solo se reescribe si cambia).
+#  3. git add -A (el .gitignore de lista blanca del vault decide que se sube), commit si hay cambios y git push.
+# Nunca usa push --force ni modifica el contenido de raw\.
+# Deja <Registro>\sync.log (lineas OK/ERROR) y <Registro>\estado.json ({fecha, resultado, mensaje}); nunca nombres ni contenido de notas.
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File sincronizar-notas.ps1
+# Parametros opcionales (solo para pruebas; por defecto sincroniza C:\Vault real):
+#   -Vault <ruta>  -Registro <ruta>
+# Este archivo es solo ASCII: los textos con tildes usan \uXXXX y los convierte T (Windows PowerShell 5.1 lee mal UTF-8 sin BOM).
+param(
+    [string]$Vault = 'C:\Vault',
+    [string]$Registro = 'C:\Proyectos\DashBoardTelco\web\.sync'
+)
+$ErrorActionPreference = 'Stop'
+$Vault = $Vault.TrimEnd('\')
+$Registro = $Registro.TrimEnd('\')
+$Log = Join-Path $Registro 'sync.log'
+$Estado = Join-Path $Registro 'estado.json'
+$Utf8 = New-Object Text.UTF8Encoding($false)
+
+New-Item -ItemType Directory -Force -Path $Registro | Out-Null
+function T($s) { [regex]::Replace($s, '\\u([0-9a-fA-F]{4})', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) }) }
+function Log($m) { Add-Content -Path $Log -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 }
+function Fin($resultado, $mensaje, $codigo) {
+    $mensaje = T $mensaje
+    Log "$resultado $mensaje"
+    $json = [ordered]@{ fecha = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); resultado = $resultado; mensaje = $mensaje } | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($Estado, $json, $Utf8)
+    exit $codigo
+}
+# Ejecuta git en el vault; devuelve solo el codigo de salida (la salida de git puede nombrar notas y no se guarda).
+function G {
+    $previo = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & git -C $Vault @args 2>&1 | Out-Null; return $LASTEXITCODE } finally { $ErrorActionPreference = $previo }
+}
+function GSalida {
+    $previo = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { return (& git -C $Vault @args 2>$null) } finally { $ErrorActionPreference = $previo }
+}
+
+try {
+    if (-not (Test-Path -LiteralPath (Join-Path $Vault '.git'))) {
+        Fin 'ERROR' 'El vault no es un repositorio git; ejecuta el configurador.' 1
+    }
+
+    # 1. Bajar lo de GitHub
+    if ((G pull --rebase --autostash) -ne 0) {
+        $enRebase = (Test-Path -LiteralPath (Join-Path $Vault '.git\rebase-merge')) -or (Test-Path -LiteralPath (Join-Path $Vault '.git\rebase-apply'))
+        if ($enRebase) { G rebase --abort | Out-Null }
+        if ($enRebase) {
+            Fin 'ERROR' 'Conflicto al sincronizar con GitHub; no se ha subido nada. Abre el vault en Obsidian o git y resu\u00e9lvelo.' 1
+        }
+        Fin 'ERROR' 'No se pudo bajar de GitHub (sin conexi\u00f3n, sin permisos o repositorio sin configurar); no se ha subido nada. Se reintentar\u00e1 en la pr\u00f3xima ejecuci\u00f3n.' 1
+    }
+    if (@(GSalida diff --name-only --diff-filter=U).Count -gt 0) {
+        Fin 'ERROR' 'Conflicto al sincronizar con GitHub; no se ha subido nada. Abre el vault en Obsidian o git y resu\u00e9lvelo.' 1
+    }
+
+    # 2. Indice de raw\ para la web remota (sin raw\assets\ ni LEEME)
+    $rawDir = Join-Path $Vault 'raw'
+    $rutas = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $rawDir) {
+        $base = $Vault.Length + 1
+        foreach ($f in (Get-ChildItem -LiteralPath $rawDir -Recurse -File -Force)) {
+            $rel = $f.FullName.Substring($base).Replace('\', '/')
+            if ($rel.StartsWith('raw/assets/', [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if ($f.Name -match '^LEEME') { continue }
+            $rutas.Add($rel)
+        }
+    }
+    $lista = $rutas.ToArray()
+    [Array]::Sort($lista, [StringComparer]::Ordinal)
+    if ($lista.Count -eq 0) { $nuevo = "[]`n" }
+    else {
+        $items = $lista | ForEach-Object { '  "' + $_.Replace('\', '\\').Replace('"', '\"') + '"' }
+        $nuevo = "[`n" + ($items -join ",`n") + "`n]`n"
+    }
+    $destinoIndice = Join-Path $Vault 'DashBoardTelco\raw-indice.json'
+    $actual = $null
+    if (Test-Path -LiteralPath $destinoIndice) { $actual = [IO.File]::ReadAllText($destinoIndice, $Utf8) }
+    if ($actual -ne $nuevo) {
+        New-Item -ItemType Directory -Force -Path (Split-Path $destinoIndice) | Out-Null
+        [IO.File]::WriteAllText($destinoIndice, $nuevo, $Utf8)
+    }
+
+    # 3. Subir lo local
+    if ((G add -A) -ne 0) { Fin 'ERROR' 'No se pudo preparar los cambios con git add; no se ha subido nada.' 1 }
+    $cambios = @(GSalida status --porcelain)
+    if ($cambios.Count -gt 0) {
+        $msg = (T 'pc: sincronizaci\u00f3n ') + (Get-Date -Format 'yyyy-MM-dd HH:mm')
+        if ((G commit -m $msg) -ne 0) { Fin 'ERROR' 'No se pudo crear el commit (revisa la identidad de git); no se ha subido nada.' 1 }
+    }
+    if ((G push) -ne 0) {
+        Fin 'ERROR' 'No se pudo subir a GitHub (sin conexi\u00f3n o sin permisos). Se reintentar\u00e1 en la pr\u00f3xima ejecuci\u00f3n.' 1
+    }
+    Fin 'OK' 'Notas sincronizadas con GitHub.' 0
+} catch {
+    Fin 'ERROR' 'Fallo inesperado al sincronizar; no se ha subido nada.' 1
+}

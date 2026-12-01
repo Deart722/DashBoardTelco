@@ -13,6 +13,8 @@
 
 # Copias de seguridad del vault (cientos de MB, con notas y PDF)
 /web/.copias/
+# Registro local de la sincronización con GitHub
+/web/.sync/
 
 # Por si acaso
 node_modules/

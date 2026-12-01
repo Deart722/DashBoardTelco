@@ -48,6 +48,8 @@ server/
   lib/enlaces.js     grafo de [[enlaces]] de las notas, sin LLM
   routes/datos.js    GET /api/data (con ETag), /api/raw, /api/papelera y /api/events (borrar o vaciar la papelera: routes/editar.js)
   routes/ficha.js    GET /api/ficha?archivo= (ejercicios de una ficha)
+  routes/sync.js     GET /api/sync (solo lectura): resumen `{existe, fecha, resultado, mensaje}` de `web/.sync/estado.json` (o la carpeta `DBT_SYNC`), que escribe `tools/sincronizar-notas.ps1`; sin archivo o ilegible, `{existe:false}`; nunca rutas ni listas de notas. `public/js/lib/sync.js` muestra el aviso `#aviso-sync` (mismo estilo que el de la copia) solo si `resultado` es `ERROR`
+  tools/sincronizar-notas.ps1  sincroniza el vault con GitHub sin Obsidian (la tarea programada cada 10 min la crea el configurador): `git pull --rebase --autostash` (si falla, `rebase --abort`, ERROR y no sube nada), escribe `DashBoardTelco/raw-indice.json` (rutas de `raw/` sin `assets/` ni LEEME, ordenadas, solo si cambia), `git add -A` (manda el `.gitignore` de lista blanca), commit `pc: sincronización AAAA-MM-DD HH:MM` si hay cambios y `git push` (nunca `--force`; no toca el contenido de `raw/`). Parámetros `-Vault` y `-Registro` (por defecto `C:\Vault` y `web/.sync`); deja `sync.log` y `estado.json` sin nombres ni contenido de notas
   routes/pdf.js      GET /api/pdf?ruta=raw/….pdf (bytes de un PDF de raw/ para el visor del examen antiguo; solo lectura, solo PDFs dentro de raw/)
   routes/importar.js POST /api/importar/vista (solo lee) y /api/importar (crea lo confirmado); lib/importar.js: lectores .csv/.xlsx y detección de cabeceras
   routes/datos.js    (además) resuelve los apuntes y ejercicios de cada tema y calcula las listas de archivos de raw/ (todos y los que no tienen tema)
