@@ -9,6 +9,7 @@
 !/plantillas/
 !/web/
 !/docs/
+!/.github/
 
 # Copias de seguridad del vault (cientos de MB, con notas y PDF)
 /web/.copias/
