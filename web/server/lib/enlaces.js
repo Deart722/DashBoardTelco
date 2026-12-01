@@ -36,6 +36,14 @@ function indexar() {
     }
   };
   recorrer(VAULT);
+  // Web remota (DBT_PANEL=1) sin raw/: el índice DashBoardTelco/raw-indice.json hace de lista de archivos de raw/
+  if (process.env.DBT_PANEL === "1" && !fs.existsSync(path.join(VAULT, "raw"))) {
+    try {
+      const lista = JSON.parse(fs.readFileSync(path.join(BASE, "raw-indice.json"), "utf8"));
+      const ya = new Set(archivos);
+      if (Array.isArray(lista)) for (const r of lista) if (typeof r === "string" && r.startsWith("raw/") && !ya.has(r)) { archivos.push(r); ya.add(r); }
+    } catch { /* sin índice o ilegible: no hay archivos de raw/ */ }
+  }
   archivos.sort((a, b) => a.localeCompare(b));
   const porRuta = new Set(archivos);
   const porNombre = new Map(); // nombre (sin .md en notas) -> primera ruta en orden alfabético

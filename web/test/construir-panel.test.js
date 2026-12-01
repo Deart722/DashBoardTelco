@@ -54,6 +54,26 @@ test("construir-panel escribe los 7 JSON con mtime = SHA de blob, soloPC en raw/
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); fs.rmSync(salida, { recursive: true, force: true }); }
 });
 
+test("construir-panel sin raw/ usa DashBoardTelco/raw-indice.json para resolver enlaces y raw.json", () => {
+  const TEMA2 = TEMA.replace('["[[raw/A/t.pdf]]"]', '["[[t.pdf]]"]').replace("Zafiro - Uno", "Zafiro - Dos");
+  const raiz = vaultTemporal({
+    "DashBoardTelco/asignaturas/Zafiro.md": ASIG,
+    "DashBoardTelco/temas/Zafiro - Uno.md": TEMA,
+    "DashBoardTelco/temas/Zafiro - Dos.md": TEMA2,
+    "DashBoardTelco/raw-indice.json": JSON.stringify(["raw/A/t.pdf"]),
+  });
+  fs.rmSync(path.join(raiz, "raw"), { recursive: true });
+  const salida = fs.mkdtempSync(path.join(os.tmpdir(), "dbt-panel-"));
+  try {
+    const r = ejecutar(raiz, salida);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), "Panel: 3 notas, 0 fichas, 0 en papelera");
+    const datos = leer(salida, "datos.json");
+    for (const t of datos.temas) assert.deepEqual(t.recursos.apuntes[0], { nombre: t.archivo === "Zafiro - Uno" ? "raw/A/t.pdf" : "t.pdf", ruta: "raw/A/t.pdf", soloPC: true });
+    assert.deepEqual(leer(salida, "raw.json"), ["raw/A/t.pdf"]);
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); fs.rmSync(salida, { recursive: true, force: true }); }
+});
+
 test("construir-panel marca soloPC los recursos de raw/ y lista raw.json cuando raw/ existe", () => {
   const raiz = vaultTemporal({
     "DashBoardTelco/asignaturas/Zafiro.md": ASIG,
