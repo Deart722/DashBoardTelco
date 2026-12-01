@@ -58,7 +58,7 @@ test("ponerArchivo devuelve el sha nuevo y envía cabeceras y cuerpo", async () 
 
 test("ruta con tildes, espacios y # se codifica por segmento", async () => {
   const { crearClienteGitHub } = await cargar();
-  const { fetch, llamadas } = falso([resp(200, { content: b64("x"), sha: "s" })]);
+  const { fetch, llamadas } = falso([resp(200, { content: b64("x"), encoding: "base64", sha: "s" })]);
   const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch });
   await c.leerArchivo("temas/Álgebra (1) #2.md");
   assert.equal(llamadas[0].url, "https://api.github.com/repos/yo/notas/contents/temas/" + encodeURIComponent("Álgebra (1) #2.md"));
@@ -128,6 +128,8 @@ test("commitVarios hace ref, commit, árbol, commit nuevo y PATCH", async () => 
   const { fetch, llamadas } = falso([
     resp(200, { object: { sha: "C0" } }),
     resp(200, { tree: { sha: "T0" } }),
+    resp(404, { message: "Not Found" }),      // a b/ñ.md no existe en la punta
+    resp(200, { content: b64("x"), sha: "x" }), // viejo.md tiene el sha esperado
     resp(201, { sha: "T1" }),
     resp(201, { sha: "C1" }),
     resp(200, {}),
@@ -139,52 +141,88 @@ test("commitVarios hace ref, commit, árbol, commit nuevo y PATCH", async () => 
   ], "msg");
   assert.equal(llamadas[0].url, URL_REPO + "/git/ref/heads/main");
   assert.equal(llamadas[1].url, URL_REPO + "/git/commits/C0");
-  assert.equal(llamadas[2].url, URL_REPO + "/git/trees");
-  assert.deepEqual(llamadas[2].cuerpo, { base_tree: "T0", tree: [
+  assert.equal(llamadas[2].url, URL_REPO + "/contents/" + encodeURIComponent("a b") + "/" + encodeURIComponent("ñ.md") + "?ref=C0");
+  assert.equal(llamadas[3].url, URL_REPO + "/contents/viejo.md?ref=C0");
+  assert.equal(llamadas[4].url, URL_REPO + "/git/trees");
+  assert.deepEqual(llamadas[4].cuerpo, { base_tree: "T0", tree: [
     { path: "a b/ñ.md", mode: "100644", type: "blob", content: "hola" },
     { path: "viejo.md", mode: "100644", type: "blob", sha: null },
   ] });
-  assert.deepEqual(llamadas[3].cuerpo, { message: "msg", tree: "T1", parents: ["C0"] });
-  assert.equal(llamadas[4].metodo, "PATCH");
-  assert.equal(llamadas[4].url, URL_REPO + "/git/refs/heads/main");
-  assert.deepEqual(llamadas[4].cuerpo, { sha: "C1", force: false });
+  assert.deepEqual(llamadas[5].cuerpo, { message: "msg", tree: "T1", parents: ["C0"] });
+  assert.equal(llamadas[6].metodo, "PATCH");
+  assert.equal(llamadas[6].url, URL_REPO + "/git/refs/heads/main");
+  assert.deepEqual(llamadas[6].cuerpo, { sha: "C1", force: false });
 });
 
-function guionCommit(punta, ultimo) {
-  return [resp(200, { object: { sha: punta } }), resp(200, { tree: { sha: "Ta" } }), resp(201, { sha: "Tb" }), resp(201, { sha: "Cb" }), ultimo];
+// Un intento completo: ref, commit, comprobaciones de sha en la punta, árbol, commit y PATCH.
+function guionCommit(punta, comprobaciones, ultimo) {
+  return [resp(200, { object: { sha: punta } }), resp(200, { tree: { sha: "Ta" } }), ...comprobaciones, resp(201, { sha: "Tb" }), resp(201, { sha: "Cb" }), ultimo];
 }
+const noEscribio = (llamadas) => llamadas.every((l) => l.metodo === "GET");
+
+test("commitVarios con la punta sin cambios pero el sha del archivo distinto da 409 sin escribir", async () => {
+  const { crearClienteGitHub } = await cargar();
+  const g = falso([resp(200, { object: { sha: "C0" } }), resp(200, { tree: { sha: "T0" } }), resp(200, { content: b64("ajeno"), sha: "ajeno" })]);
+  const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: g.fetch });
+  await assert.rejects(
+    c.commitVarios([{ ruta: "a.md", texto: null, shaEsperado: "x" }], "m"),
+    (e) => e.estado === 409 && e.message === CAMBIO);
+  assert.ok(noEscribio(g.llamadas));
+  assert.equal(g.llamadas.length, 3);
+});
+
+test("commitVarios con shaEsperado null pero el archivo existe da 409 sin escribir", async () => {
+  const { crearClienteGitHub } = await cargar();
+  const g = falso([resp(200, { object: { sha: "C0" } }), resp(200, { tree: { sha: "T0" } }), resp(200, { content: b64("x"), sha: "s" })]);
+  const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: g.fetch });
+  await assert.rejects(
+    c.commitVarios([{ ruta: "b.md", texto: "n", shaEsperado: null }], "m"),
+    (e) => e.estado === 409 && e.message === CAMBIO);
+  assert.ok(noEscribio(g.llamadas));
+});
+
+test("leerArchivo de más de 1 MB vuelve a pedir en bruto y no devuelve vacío", async () => {
+  const { crearClienteGitHub } = await cargar();
+  const grande = "á".repeat(10) + "\r\nfin";
+  const g = falso([resp(200, { content: "", encoding: "none", sha: "S" }), resp(200, null, grande)]);
+  const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: g.fetch });
+  assert.deepEqual(await c.leerArchivo("g.md"), { texto: grande, sha: "S" });
+  assert.equal(g.llamadas[1].cabeceras.Accept, "application/vnd.github.raw");
+});
 
 test("commitVarios reintenta una vez si la rama avanzó y falla con 409 si un shaEsperado cambió", async () => {
   const { crearClienteGitHub } = await cargar();
   // La rama avanzó pero los archivos siguen igual: reconstruye sobre la punta nueva y acaba bien.
+  const hoy = () => [resp(200, { content: b64("x"), sha: "x" }), resp(404, { message: "Not Found" })]; // a.md = x, b.md no existe
   const ok = falso([
-    ...guionCommit("Ca", resp(422, { message: "Update is not a fast forward" })),
-    resp(200, { content: b64("x"), sha: "x" }),   // comprobación de a.md
-    resp(404, { message: "Not Found" }),          // comprobación de b.md (no debe existir)
-    ...guionCommit("Cn", resp(200, {})),
+    ...guionCommit("Ca", hoy(), resp(422, { message: "Update is not a fast forward" })),
+    ...guionCommit("Cn", hoy(), resp(200, {})),
   ]);
   const c1 = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: ok.fetch });
   await c1.commitVarios([
     { ruta: "a.md", texto: "n", shaEsperado: "x" },
     { ruta: "b.md", texto: "n", shaEsperado: null },
   ], "m");
-  assert.equal(ok.llamadas.length, 5 + 2 + 5);
+  assert.equal(ok.llamadas.length, 7 + 7);
   assert.deepEqual(ok.llamadas[ok.llamadas.length - 2].cuerpo, { message: "m", tree: "Tb", parents: ["Cn"] });
 
-  // La rama avanzó y a.md cambió: 409 CAMBIO sin reconstruir.
+  // La rama avanzó y en la punta nueva a.md cambió: 409 CAMBIO sin reconstruir.
   const malo = falso([
-    ...guionCommit("Ca", resp(422, { message: "not a fast forward" })),
+    ...guionCommit("Ca", [resp(200, { content: b64("x"), sha: "x" })], resp(422, { message: "not a fast forward" })),
+    resp(200, { object: { sha: "Cn" } }), resp(200, { tree: { sha: "Tn" } }),
     resp(200, { content: b64("otro"), sha: "distinto" }),
   ]);
   const c2 = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: malo.fetch });
   await assert.rejects(
     c2.commitVarios([{ ruta: "a.md", texto: "n", shaEsperado: "x" }], "m"),
     (e) => e.estado === 409 && e.message === CAMBIO);
-  assert.equal(malo.llamadas.length, 6);
+  assert.equal(malo.llamadas.length, 6 + 3);
+  assert.equal(malo.llamadas.filter((l) => l.metodo !== "GET").length, 3); // solo el primer intento escribió
 
-  // Un archivo que debía no existir y ahora existe también es un cambio.
+  // Un archivo que debía no existir y ahora existe también es un cambio (rama que avanzó).
   const existe = falso([
-    ...guionCommit("Ca", resp(409, { message: "conflict" })),
+    ...guionCommit("Ca", [resp(404, {})], resp(409, { message: "conflict" })),
+    resp(200, { object: { sha: "Cn" } }), resp(200, { tree: { sha: "Tn" } }),
     resp(200, { content: b64("x"), sha: "s" }),
   ]);
   const c3 = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: existe.fetch });
@@ -194,9 +232,8 @@ test("commitVarios reintenta una vez si la rama avanzó y falla con 409 si un sh
 
   // Un segundo fallo tras reconstruir da 409 CAMBIO.
   const dos = falso([
-    ...guionCommit("Ca", resp(422, { message: "not a fast forward" })),
-    resp(200, { content: b64("x"), sha: "x" }),
-    ...guionCommit("Cn", resp(422, { message: "not a fast forward" })),
+    ...guionCommit("Ca", [resp(200, { content: b64("x"), sha: "x" })], resp(422, { message: "not a fast forward" })),
+    ...guionCommit("Cn", [resp(200, { content: b64("x"), sha: "x" })], resp(422, { message: "not a fast forward" })),
   ]);
   const c4 = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: dos.fetch });
   await assert.rejects(

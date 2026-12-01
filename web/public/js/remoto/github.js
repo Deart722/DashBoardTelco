@@ -71,7 +71,11 @@ export function crearClienteGitHub({ repo, token, fetch = globalThis.fetch }) {
     const r = await pedir("GET", `/contents/${codificarRuta(ruta)}`);
     if (r.status === 404) throw new ErrorNota(404, "No existe la nota.");
     const j = await json(r, "leer la nota");
-    return { texto: deBase64(j.content || ""), sha: j.sha };
+    if (j.encoding === "base64" && typeof j.content === "string" && j.content !== "") return { texto: deBase64(j.content), sha: j.sha };
+    // Más de 1 MB (o sin contenido): se vuelve a pedir en bruto; nunca se devuelve "" en silencio.
+    const raw = await pedir("GET", `/contents/${codificarRuta(ruta)}`, { accept: "application/vnd.github.raw" });
+    if (!raw.ok) await fallar(raw, "leer la nota");
+    return { texto: await raw.text(), sha: j.sha };
   }
 
   async function ponerArchivo(ruta, texto, sha, mensaje) {
@@ -95,6 +99,10 @@ export function crearClienteGitHub({ repo, token, fetch = globalThis.fetch }) {
     const ref = await json(await pedir("GET", "/git/ref/heads/main"), "leer la rama");
     const punta = ref.object.sha;
     const commit = await json(await pedir("GET", `/git/commits/${punta}`), "leer el commit");
+    // En cada intento, cada archivo debe estar en la punta tal como lo vio quien edita.
+    for (const c of cambios) {
+      if ((await shaEn(c.ruta, punta)) !== c.shaEsperado) throw new ErrorNota(409, CAMBIO);
+    }
     const tree = cambios.map((c) => c.texto === null
       ? { path: c.ruta, mode: "100644", type: "blob", sha: null }
       : { path: c.ruta, mode: "100644", type: "blob", content: c.texto });
@@ -106,20 +114,17 @@ export function crearClienteGitHub({ repo, token, fetch = globalThis.fetch }) {
     return true;
   }
 
-  // sha actual de un archivo en la rama por defecto (null si no existe).
-  async function shaActual(ruta) {
-    const r = await pedir("GET", `/contents/${codificarRuta(ruta)}`);
+  // sha del archivo en un commit concreto (null si no existe).
+  async function shaEn(ruta, commitSha) {
+    const r = await pedir("GET", `/contents/${codificarRuta(ruta)}?ref=${commitSha}`);
     if (r.status === 404) return null;
     const j = await json(r, "comprobar la nota");
     return j.sha;
   }
 
+  // Si la rama avanzó entre medias se reconstruye una vez (con la comprobación de nuevo); si no, 409.
   async function commitVarios(cambios, mensaje) {
     if (await intentarCommit(cambios, mensaje)) return;
-    // La rama avanzó: solo se reconstruye si ninguno de los archivos tocados cambió por su lado.
-    for (const c of cambios) {
-      if ((await shaActual(c.ruta)) !== c.shaEsperado) throw new ErrorNota(409, CAMBIO);
-    }
     if (!(await intentarCommit(cambios, mensaje))) throw new ErrorNota(409, CAMBIO);
   }
 
