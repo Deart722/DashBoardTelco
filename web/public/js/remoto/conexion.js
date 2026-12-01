@@ -17,6 +17,13 @@ export function guardarConexion({ repo, token }) {
   localStorage.setItem(CLAVE, JSON.stringify({ repo, token }));
 }
 
+// Motivo por el que app.js trajo a #/conectar (p. ej. token rechazado). Solo en memoria. Leerlo no lo borra: la pantalla puede
+// repintarse varias veces seguidas (redirección + hashchange) y debe seguir diciendo por qué. Se borra al conectar, al
+// desconectar o al ir a otra vista.
+let motivo = "";
+export const fijarMotivo = (texto) => { motivo = texto || ""; };
+export const motivoConexion = () => motivo;
+
 // Borra el token y los cambios propios pendientes de este dispositivo
 export function olvidarConexion() {
   for (const k of [CLAVE, CLAVE_SUPERPUESTAS]) { try { localStorage.removeItem(k); } catch { /* sin almacenamiento: no había nada */ } }

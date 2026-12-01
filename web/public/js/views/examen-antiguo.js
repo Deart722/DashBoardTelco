@@ -53,6 +53,8 @@ function paginas(v, caja, ancho, zonas = []) {
 
 // Abre el cuadro. `ruta`: examen concreto (desde «Hacerlo»); si no, la propuesta de lib/examen-antiguo.js
 export function abrirExamenAntiguo({ asignatura, ruta }, d) {
+  // Red de seguridad: los puntos de entrada ya no lo ofrecen en remoto, pero el PDF y raw/ solo están en el PC
+  if (soloCasa()) { aviso("Examen antiguo: solo disponible en casa, con el PC.", true); return; }
   dialogo(); limpiar();
   if (!dlg.open) dlg.showModal();
   const lista = candidatos(d, asignatura);

@@ -6,7 +6,8 @@
 import { el, ico, nombrarIconos } from "./lib/dom.js";
 import { mayus, corta } from "./lib/formato.js";
 import { leerDatos, escrituraPropiaReciente, modoRemoto, hayQueConectar, comprobarPanel } from "./lib/api.js";
-import conectar, { avisoConectar } from "./views/conectar.js";
+import conectar from "./views/conectar.js";
+import { fijarMotivo } from "./remoto/conexion.js";
 import { contexto } from "./lib/contexto.js";
 import { guardarEstado, restaurarEstado } from "./lib/repintado.js";
 import { iniciarTema } from "./lib/tema.js";
@@ -117,11 +118,14 @@ function pintarConectar() {
   rutaPintada = "conectar";
 }
 // Lleva a #/conectar con el motivo (sin conexión guardada o token rechazado); los datos en memoria ya no valen
+// Idempotente: un mismo 401 llega dos veces (evento «dbt:conectar» del envoltorio de api.js y el catch de cargar). El motivo se
+// guarda en conexion.js y no se borra al pintarlo, así el repintado del hashchange pendiente lo sigue mostrando.
 function irAConectar(mensaje) {
   ultimos = null;
   ponerEstado(mensaje, true);
-  avisoConectar(mensaje);
-  if (rutaActual() !== "conectar") location.hash = "#/conectar"; else pintarConectar();
+  if (mensaje) fijarMotivo(mensaje);
+  if (rutaActual() !== "conectar") location.hash = "#/conectar"; // el hashchange pinta la pantalla
+  else if (rutaPintada !== "conectar" || mensaje) pintarConectar();
 }
 
 function pintar(d) {
@@ -161,6 +165,7 @@ async function cargar() {
 window.addEventListener("hashchange", async () => {
   if (location.hash === "#anadir") return; // lo abre anadir.js
   cerrarMas();
+  if (!RUTAS[rutaActual()].sinDatos) fijarMotivo(""); // al ir a otra vista, el motivo de la última visita a Conectar ya no vale
   if (RUTAS[rutaActual()].sinDatos) pintarConectar();
   else if (desfasados) await cargar(); // tras una escritura propia sin repintar, al cambiar de vista se piden los datos al día
   else if (ultimos) pintar(ultimos);

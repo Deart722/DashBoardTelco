@@ -92,6 +92,31 @@ test("un token rechazado (401) también lleva a #/conectar", async () => {
   await assert.rejects(api.leerDatos(), (e) => api.hayQueConectar(e) && /vuelve a conectar este dispositivo/.test(e.message));
 });
 
+test("un 401 en una llamada remota avisa una vez con «dbt:conectar» y su mensaje; probarConexion no avisa", async () => {
+  entorno({ gh: { fetch: async () => resp(401, { message: "Bad credentials" }) } });
+  const eventos = [];
+  globalThis.dispatchEvent = (e) => { eventos.push(e); return true; };
+  try {
+    const api = await cargar();
+    await api.reiniciarRemoto();
+    await assert.rejects(api.leerDatos());
+    assert.equal(eventos.length, 1);
+    assert.equal(eventos[0].type, "dbt:conectar");
+    assert.match(eventos[0].detail.mensaje, /vuelve a conectar este dispositivo/);
+    await assert.rejects(api.probarConexion({ repo: "yo/notas", token: "malo" }), (e) => e.estado === 401);
+    assert.equal(eventos.length, 1);
+  } finally { delete globalThis.dispatchEvent; }
+});
+
+test("el motivo para ir a Conectar se conserva entre repintados hasta que se borra (no se pierde al pintar dos veces)", async () => {
+  const c = await import(CONEXION);
+  c.fijarMotivo("Token rechazado");
+  assert.equal(c.motivoConexion(), "Token rechazado");
+  assert.equal(c.motivoConexion(), "Token rechazado"); // leerlo no lo borra: un segundo repintado lo vuelve a mostrar
+  c.fijarMotivo("");
+  assert.equal(c.motivoConexion(), "");
+});
+
 test("rama panel inexistente da el aviso «El panel se está preparando en GitHub…»", async () => {
   entorno({ gh: github({ panel: {} }) });
   const api = await cargar();

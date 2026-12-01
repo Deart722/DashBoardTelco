@@ -3,14 +3,11 @@
 // En casa (servidor local) no hace falta: la web lee las notas del PC.
 import { el, ayuda } from "../lib/dom.js";
 import { modoRemoto, probarConexion, reiniciarRemoto } from "../lib/api.js";
-import { leerConexion, guardarConexion, olvidarConexion } from "../remoto/conexion.js";
+import { leerConexion, guardarConexion, olvidarConexion, motivoConexion, fijarMotivo } from "../remoto/conexion.js";
 
 const REPO_DEFECTO = "Deart722/dashboardtelco-notas";
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const SIN_CONECTAR = "Este dispositivo aún no está conectado a tu repositorio de notas.";
-let aviso = ""; // mensaje que deja app.js al traer aquí (p. ej. token rechazado); se muestra una vez
-
-export function avisoConectar(texto) { aviso = texto || ""; }
 
 export default function conectar() {
   if (!modoRemoto()) return el("section", { id: "conectar" },
@@ -24,9 +21,9 @@ export default function conectar() {
   const msg = el("div", { class: "msg", role: "status" });
   const errEl = el("div", { class: "msg err", role: "alert", hidden: "" });
   const error = (t) => { msg.replaceChildren(); errEl.replaceChildren("✘ " + t); errEl.hidden = false; };
+  // Motivo que dejó app.js (motivoConexion, en remoto/conexion.js; no se borra al leerlo, así sobrevive a repintar dos veces).
   // Sin conexión guardada el motivo ya lo dice la pantalla: solo se muestran los errores reales (token rechazado…)
-  if (aviso && guardada) error(aviso);
-  aviso = "";
+  if (motivoConexion() && guardada) error(motivoConexion());
 
   const f = el("form", { class: "form", novalidate: "" },
     el("p", { class: "aviso", role: "note" }, "El token se guarda solo en este navegador. No lo uses en equipos compartidos."),
@@ -47,6 +44,7 @@ export default function conectar() {
       try { guardarConexion({ repo: r, token: t }); }
       catch { throw new Error("Este navegador no deja guardar datos (¿modo privado?). Abre la web en una ventana normal."); }
       await reiniciarRemoto();
+      fijarMotivo("");
       window.dispatchEvent(new CustomEvent("dbt:conexion")); // los datos en memoria eran de otra conexión (o de ninguna)
       if (hayPanel) { msg.className = "msg ok"; msg.replaceChildren("✔ Conectado. Cargando tus datos…"); location.hash = "#/hoy"; }
       else { msg.className = "msg ok"; msg.replaceChildren("✔ Conectado. El panel se está preparando en GitHub; vuelve a intentarlo en un par de minutos."); }
@@ -58,6 +56,7 @@ export default function conectar() {
   desconectar.addEventListener("click", async () => {
     if (!confirm("¿Desconectar este dispositivo?\n\nSe borran de este navegador el token y los cambios que aún no muestra el panel. Tus notas en GitHub no cambian.")) return;
     olvidarConexion();
+    fijarMotivo("");
     await reiniciarRemoto();
     window.dispatchEvent(new CustomEvent("dbt:conexion"));
     token.value = ""; token.placeholder = "github_pat_…"; pie.hidden = true; situacion.textContent = SIN_CONECTAR;

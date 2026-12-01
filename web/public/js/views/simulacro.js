@@ -2,9 +2,9 @@
 // Por defecto NO toca el calendario de repaso; con «Contar para el repaso» cada respuesta usa repaso/responder como en la vista Repaso
 // (y suma `fallos` al fallar). Al acabar: nota estimada, aciertos por tema y botón para marcar como flojos los temas con más fallos
 // (reutiliza POST /api/editar). Todo en el navegador y sin IA: no gasta tokens.
-import { el, ico, aviso, tabla } from "../lib/dom.js";
+import { el, ico, aviso, tabla, soloEnCasa } from "../lib/dom.js";
 import { fmt, nombreDe } from "../lib/formato.js";
-import { enviarJSON } from "../lib/api.js";
+import { enviarJSON, soloCasa } from "../lib/api.js";
 import { prepararTemas } from "../lib/preparacion.js";
 import { N_DEFECTO, cantidad, preguntasDe, temasDeFecha, elegir, resultado, reloj } from "../lib/simulacro.js";
 import { abrirAnadir } from "../anadir.js";
@@ -47,8 +47,10 @@ export function abrirSimulacro({ titulo, asignatura, temas }, d, ctx) {
     if (!disponibles.length) {
       const crear = el("button", { type: "button", class: "btn", id: "sim-crear" }, "Crear preguntas");
       crear.addEventListener("click", () => { dlg.close(); abrirAnadir("pregunta"); });
-      const antiguo = asignatura && candidatos(d, asignatura).length ? el("button", { type: "button", class: "btn-sec", id: "sim-antiguo" }, "Hacer un examen antiguo") : null;
-      antiguo?.addEventListener("click", () => { dlg.close(); abrirExamenAntiguo({ asignatura }, d); });
+      const hayAntiguo = asignatura && candidatos(d, asignatura).length;
+      // En la web remota el examen antiguo (PDF de raw/) no está: se dice en lugar del botón
+      const antiguo = !hayAntiguo ? null : soloCasa() ? soloEnCasa("Hacer un examen antiguo") : el("button", { type: "button", class: "btn-sec", id: "sim-antiguo" }, "Hacer un examen antiguo");
+      if (antiguo?.tagName === "BUTTON") antiguo.addEventListener("click", () => { dlg.close(); abrirExamenAntiguo({ asignatura }, d); });
       pintar(tit, el("div", { class: "vacio" }, el("p", {}, nombres.length ? "Todavía no hay preguntas de repaso de " + (nombres.length === 1 ? "este tema" : "estos " + nombres.length + " temas") + ". Crea algunas (siempre con su origen en wiki/ o raw/) y vuelve." : "No hay temas con preguntas para este simulacro. Crea temas y preguntas de repaso y vuelve."), el("p", {}, crear, antiguo ? " " : null, antiguo)));
       enfocar("#sim-crear");
       return;
