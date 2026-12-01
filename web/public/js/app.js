@@ -1,9 +1,12 @@
 // Interfaz de DashBoardTelco: pide los datos al servidor, pinta la vista elegida y se actualiza sola cuando cambian las notas.
 // Cada vista es una ruta «#/<ruta>» (RUTAS) que junta una o varias secciones de js/views/.
 // Para añadir una sección: crea js/views/<vista>.js con una función (datos, contexto) => <section> y añádela a una ruta de RUTAS.
+// Web remota (GitHub Pages, lib/api.js modoRemoto): sin SSE; se sondea el panel al volver a la pestaña y cada 60 s, y un token
+// que falta o que GitHub rechaza lleva a #/conectar (views/conectar.js), que se pinta sin datos.
 import { el, ico, nombrarIconos } from "./lib/dom.js";
 import { mayus, corta } from "./lib/formato.js";
-import { leerDatos, escrituraPropiaReciente } from "./lib/api.js";
+import { leerDatos, escrituraPropiaReciente, modoRemoto, hayQueConectar, comprobarPanel } from "./lib/api.js";
+import conectar, { avisoConectar } from "./views/conectar.js";
 import { contexto } from "./lib/contexto.js";
 import { guardarEstado, restaurarEstado } from "./lib/repintado.js";
 import { iniciarTema } from "./lib/tema.js";
@@ -40,6 +43,7 @@ const RUTAS = {
   grafo: { titulo: "Grafo", vistas: [grafo] },
   papelera: { titulo: "Papelera", vistas: [papelera] },
   hoja: { titulo: "Hoja de repaso", vistas: [hoja] },
+  conectar: { titulo: "Conectar este dispositivo", vistas: [], sinDatos: true }, // se pinta aparte (pintarConectar): no necesita datos
 };
 // Enlaces antiguos (#horizonte, #examenes…) siguen funcionando: llevan a la ruta que ahora los contiene
 const ANTIGUAS = { horizonte: "hoy", calendario: "calendario", examenes: "calendario", repaso: "repaso", horas: "horas", notas: "notas", asignaturas: "temas", apuntes: "temas", grafo: "grafo", papelera: "papelera" };
@@ -97,13 +101,31 @@ function pintarMenu(ruta, d, ctx) {
   nav?.replaceChildren(botonAnadir(ruta, d), ...(d && d.asignaturas.length ? [botonSesion("btn-sec")] : []));
   if (conFoco) nav.querySelector("button")?.focus({ preventScroll: true });
   const mas = document.querySelector(".mas-btn");
-  mas?.classList.toggle("activo", ["anteriores", "horas", "notas", "grafo", "papelera"].includes(ruta));
+  mas?.classList.toggle("activo", ["anteriores", "horas", "notas", "grafo", "papelera", "conectar"].includes(ruta));
   const n = d ? d.repaso.filter((p) => p.tipo === "pregunta" && p.proximo_repaso && p.proximo_repaso <= ctx.hoy).length : 0;
   for (const c of document.querySelectorAll("[data-cuenta-repaso]")) { c.textContent = n; c.hidden = !n; c.setAttribute("aria-label", n + (n === 1 ? " pregunta por repasar" : " preguntas por repasar")); }
 }
 
 let ultimos = null, rutaPintada = null, desfasados = false; // desfasados: se ignoró un «cambio» por escritura propia; los datos en memoria pueden estar viejos
+// Pantalla Conectar: cabecera con su título y el formulario; sin datos ni botón «Añadir»
+function pintarConectar() {
+  const app = document.getElementById("app");
+  app.replaceChildren(el("header", { class: "cab" }, el("div", {}, el("h1", { tabindex: "-1" }, RUTAS.conectar.titulo))), conectar());
+  document.title = RUTAS.conectar.titulo + " · DashBoardTelco";
+  pintarMenu("conectar", null, null);
+  nombrarIconos(app);
+  rutaPintada = "conectar";
+}
+// Lleva a #/conectar con el motivo (sin conexión guardada o token rechazado); los datos en memoria ya no valen
+function irAConectar(mensaje) {
+  ultimos = null;
+  ponerEstado(mensaje, true);
+  avisoConectar(mensaje);
+  if (rutaActual() !== "conectar") location.hash = "#/conectar"; else pintarConectar();
+}
+
 function pintar(d) {
+  if (RUTAS[rutaActual()].sinDatos) return pintarConectar();
   const ctx = contexto(d), ruta = rutaActual();
   const app = document.getElementById("app");
   const antes = guardarEstado(app, rutaPintada); // el repintado reconstruye todo: se devuelve lo que el usuario tenía a medias (lib/repintado.js)
@@ -127,16 +149,23 @@ async function cargar() {
     ultimos = await leerDatos();
     pintar(ultimos);
     ponerEstado("Actualizado a las " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
-  } catch (e) { ponerEstado("Error: " + e.message, true); }
+  } catch (e) {
+    if (hayQueConectar(e)) return irAConectar(e.message);
+    ponerEstado("Error: " + e.message, true);
+    // Web remota sin datos aún (p. ej. «El panel se está preparando en GitHub…»): el motivo también en el contenido, no solo en el menú
+    if (modoRemoto() && !ultimos && !RUTAS[rutaActual()].sinDatos) document.getElementById("app").replaceChildren(el("p", { class: e.estado === 503 ? "aviso" : "aviso error", role: "status" }, e.message));
+  }
 }
 
 // Cambio de vista: se pinta con los datos que ya hay, sin volver a pedirlos
 window.addEventListener("hashchange", async () => {
   if (location.hash === "#anadir") return; // lo abre anadir.js
   cerrarMas();
-  if (desfasados) await cargar(); // tras una escritura propia sin repintar, al cambiar de vista se piden los datos al día
+  if (RUTAS[rutaActual()].sinDatos) pintarConectar();
+  else if (desfasados) await cargar(); // tras una escritura propia sin repintar, al cambiar de vista se piden los datos al día
   else if (ultimos) pintar(ultimos);
-  if (ultimos) { window.scrollTo(0, 0); document.querySelector("#app h1")?.focus({ preventScroll: true }); } // el foco sigue al cambio de vista y el lector anuncia el título nuevo
+  else if (modoRemoto()) await cargar(); // remota recién conectada (o tras un fallo): se piden los datos
+  if (ultimos || RUTAS[rutaActual()].sinDatos) { window.scrollTo(0, 0); document.querySelector("#app h1")?.focus({ preventScroll: true }); } // el foco sigue al cambio de vista y el lector anuncia el título nuevo
   const id = location.hash.replace(/^#\/?/, "");
   if (ANTIGUAS[id] && id !== ANTIGUAS[id]) document.getElementById(id)?.scrollIntoView(); // p. ej. #examenes dentro de Calendario
 });
@@ -152,11 +181,40 @@ iniciarTema();
 // «Saltar al contenido»: lleva el foco a <main> sin cambiar la ruta (un #ancla normal dispararía hashchange)
 document.querySelector(".saltar").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("contenido").focus(); });
 iniciarAnadir();
-iniciarCopia();
+if (!modoRemoto()) iniciarCopia(); // el registro de la copia de seguridad está en el PC
 pintarMenu(rutaActual(), null, null);
 if (location.hash === "#anadir") cargar().then(() => abrirAnadir()); else cargar();
-const ev = new EventSource("/api/events");
-// «cambio» = cambiaron las notas; otros avisos (p. ej. «grafo») los escucha cada vista como evento dbt:<tipo>
-ev.onmessage = (e) => { if (e.data === "cambio") { if (escrituraPropiaReciente()) desfasados = true; else cargar(); } else window.dispatchEvent(new CustomEvent("dbt:" + e.data)); };
-ev.onopen = () => { if (estado.textContent.startsWith("Sin conexión")) cargar(); }; // al volver el servidor
-ev.onerror = () => { ponerEstado("Sin conexión con el servidor. ¿Está arrancado?", true); };
+if (modoRemoto()) iniciarRemoto(); else iniciarSSE();
+
+function iniciarSSE() {
+  const ev = new EventSource("/api/events");
+  // «cambio» = cambiaron las notas; otros avisos (p. ej. «grafo») los escucha cada vista como evento dbt:<tipo>
+  ev.onmessage = (e) => { if (e.data === "cambio") { if (escrituraPropiaReciente()) desfasados = true; else cargar(); } else window.dispatchEvent(new CustomEvent("dbt:" + e.data)); };
+  ev.onopen = () => { if (estado.textContent.startsWith("Sin conexión")) cargar(); }; // al volver el servidor
+  ev.onerror = () => { ponerEstado("Sin conexión con el servidor. ¿Está arrancado?", true); };
+}
+
+// Web remota: sin SSE. Al volver a la pestaña y cada 60 s con ella visible se mira meta.json del panel; si cambió el commit, se recarga.
+function iniciarRemoto() {
+  for (const n of document.querySelectorAll("[data-solo-remoto]")) n.hidden = false; // enlace «Conectar» del menú
+  let sondeando = false;
+  const sondear = async () => {
+    if (document.visibilityState !== "visible" || sondeando || RUTAS[rutaActual()].sinDatos) return;
+    sondeando = true;
+    try {
+      if (!ultimos) await cargar(); // aún sin datos (p. ej. el panel se estaba preparando): se vuelve a intentar
+      else if (await comprobarPanel()) { await cargar(); window.dispatchEvent(new CustomEvent("dbt:grafo")); }
+    }
+    catch (e) { if (!hayQueConectar(e)) ponerEstado("Sin conexión con GitHub: " + e.message, true); } // el 401 ya lo lleva «dbt:conectar»
+    finally { sondeando = false; }
+  };
+  setInterval(sondear, 60000);
+  document.addEventListener("visibilitychange", sondear);
+  // Escritura propia: la superposición ya la refleja; se repinta (o, con `local`, la vista ya lo hizo y solo se marcan desfasados)
+  window.addEventListener("dbt:escrito", async (e) => {
+    if (e.detail?.local) desfasados = true; else await cargar();
+    ponerEstado("Guardado. El panel se actualizará en un minuto.");
+  });
+  window.addEventListener("dbt:conectar", (e) => irAConectar(e.detail?.mensaje || ""));
+  window.addEventListener("dbt:conexion", () => { ultimos = null; desfasados = false; ponerEstado(""); }); // conectado o desconectado en #/conectar
+}

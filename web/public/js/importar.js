@@ -1,12 +1,13 @@
 // «Importar fechas de un Excel o CSV» (vista Calendario): sube el archivo, muestra una vista previa y solo crea lo que confirmas.
 // El servidor lo lee en memoria (no se guarda en raw/) y crea notas de examenes/ sin sobrescribir nada. Sin tokens.
-import { el, aviso } from "./lib/dom.js";
-import { enviar, enviarJSON } from "./lib/api.js";
+import { el, aviso, soloEnCasa } from "./lib/dom.js";
+import { enviar, enviarJSON, soloCasa } from "./lib/api.js";
 import { corta } from "./lib/formato.js";
 
 const TEXTO_ESTADO = { pasada: "ya pasada", existe: "ya existe", sin_fecha: "fecha no entendida" };
 
 export function panelImportar() {
+  if (soloCasa()) return el("p", { class: "muted imp" }, soloEnCasa("Importar fechas de un Excel o CSV")); // el servidor del PC lee la hoja
   const sal = el("div", { class: "imp-sal", "aria-live": "polite" });
   const archivo = el("input", { type: "file", accept: ".csv,.xlsx", "aria-label": "Archivo de exámenes (.csv o .xlsx)" });
   const det = el("details", { class: "gr-filtros imp" },

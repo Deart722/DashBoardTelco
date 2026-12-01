@@ -134,3 +134,34 @@ test("detecta import a archivo inexistente y nombre no exportado", () => {
     assert.match(errores[1], /b\.js:2: .*no existe/);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+// import("…") dinámicos (p. ej. lib/api.js carga el adaptador remoto solo fuera de casa): el archivo debe existir
+function dinamicos(archivo) {
+  const src = sinComentarios(fs.readFileSync(archivo, "utf8")), errores = [];
+  const re = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
+  let m;
+  while ((m = re.exec(src))) {
+    if (!m[1].startsWith(".")) continue;
+    const destino = path.resolve(path.dirname(archivo), m[1]);
+    if (!fs.existsSync(destino) || !fs.statSync(destino).isFile()) errores.push(`${archivo}:${lineaDe(src, m.index)}: import("${m[1]}"): el archivo no existe`);
+  }
+  return errores;
+}
+
+test("los import() dinámicos del cliente apuntan a archivos que existen", () => {
+  const archivos = [...listar(PUBLIC, false), ...listar(path.join(PUBLIC, "js"), true)];
+  const errores = archivos.flatMap(dinamicos);
+  assert.equal(errores.length, 0, "\n" + errores.join("\n"));
+  assert.ok(fs.readFileSync(path.join(PUBLIC, "js", "lib", "api.js"), "utf8").includes('import("../remoto/adaptador.js")'), "api.js debe cargar el adaptador remoto bajo demanda");
+});
+
+test("detecta un import() dinámico a un archivo inexistente", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dbt-neg-"));
+  try {
+    const f = path.join(tmp, "c.js");
+    fs.writeFileSync(f, 'export const c = () => import("./nada.js");\n');
+    const errores = dinamicos(f);
+    assert.equal(errores.length, 1);
+    assert.match(errores[0], /c\.js:1: .*no existe/);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});

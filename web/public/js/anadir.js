@@ -1,7 +1,7 @@
 // Cuadro «+ Añadir»: diálogo con pestañas (se construye una vez y no se repinta).
-import { el } from "./lib/dom.js";
+import { el, soloEnCasa } from "./lib/dom.js";
 import { nombreDe, ymd, tam, limpiar } from "./lib/formato.js";
-import { enviar, enviarJSON, leerRaw } from "./lib/api.js";
+import { enviar, enviarJSON, leerRaw, soloCasa } from "./lib/api.js";
 import { TIPOS } from "./lib/tipos.js";
 
 const ANADIR = document.getElementById("anadir");
@@ -95,6 +95,8 @@ function formulario(id, num, titulo, texto, campos, boton, accion, siguiente) {
 // Zona para arrastrar y soltar varios archivos (se usa en Archivos y en Fechas)
 function zonaArchivos() {
   const fichero = entrada("file", { multiple: "", class: "vh", accept: EXT_OK.join(",") });
+  // Web remota: los archivos van a raw/ del PC; en lugar de la zona, el aviso (el input queda fuera del formulario y siempre vacío)
+  if (soloCasa()) return { zona: el("p", { class: "campo ancho" }, soloEnCasa("Subir archivos")), fichero, pintarZona: () => {} };
   const zonaT = el("span", { class: "zona-t" }), zonaI = el("span", { class: "zona-i" });
   const zona = el("label", { class: "zona ancho" }, fichero, el("span", { class: "zona-ico", "aria-hidden": "true" }, "↑"), zonaT, zonaI);
   const pintarZona = () => {
@@ -173,7 +175,7 @@ function construirFormularios() {
   const asT = selectorAsignatura(), nomT = el("textarea", { required: "", rows: "6", placeholder: "Un tema por línea, por ejemplo:\nIntroducción\nCapa de enlace\nCapa de red" }), numT = entrada("number", { min: "0", inputmode: "numeric", placeholder: "Automático" });
   formulario("temas", 2, "Temas", "Pega el temario: un tema por línea. Se numeran solos a continuación de los que ya tenga la asignatura.", [campo("Asignatura", asT), campo("Empezar en el número", numT, "Vacío: sigue la numeración"), campo("Temas", nomT, "", "ancho")], "Crear temas",
     () => { asigPreferida = asT.value; return enviarJSON("tema", { asignatura: asT.value, nombres: nomT.value.split(/\r?\n/), numero: numT.value }); },
-    () => ["Subir sus archivos", "archivo"]);
+    () => (soloCasa() ? null : ["Subir sus archivos", "archivo"]));
 
   // 3. Archivo, con zona para arrastrar y soltar
   const { zona, fichero, pintarZona } = zonaArchivos();
@@ -188,6 +190,7 @@ function construirFormularios() {
       return subirArchivos(fs, asA.value, { tema: temaA.value, tipo: tipoA.value }, (ultimosDatos?.temas || []).find((t) => t.archivo === temaA.value)?.mtime);
     });
   fA.addEventListener("reset", () => setTimeout(pintarZona));
+  if (soloCasa()) for (const c of fA.elements) c.disabled = true; // la pestaña queda para ver qué hay, sin poder enviar
 
   // 4. Fechas: examen, entrega, práctica o laboratorio, con sus archivos (enunciado, código, informe…)
   const asE = selectorAsignatura(), tipoE = desplegable(Object.entries(TIPOS)), nomE = entrada("text", { maxlength: "120", placeholder: "Opcional, ej.: Parcial 1" }), fecE = entrada("date", { required: "", min: ymd(new Date()) });

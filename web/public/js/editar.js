@@ -2,7 +2,7 @@
 // Editar reescribe solo las claves cambiadas del frontmatter; eliminar mueve la nota a DashBoardTelco/papelera/.
 // Los archivos de raw/ nunca se borran: solo se puede quitar su enlace de una nota.
 import { el, aviso, menu, ico, mostrarFlotante, ocultarFlotante } from "./lib/dom.js";
-import { enviarJSON } from "./lib/api.js";
+import { enviarJSON, leerNota, leerEnlazan } from "./lib/api.js";
 import { TIPOS } from "./lib/tipos.js";
 import { abrirAnadir } from "./anadir.js";
 import { notaDeFecha } from "./lib/u12.js";
@@ -62,8 +62,7 @@ function control(carpeta, clave, v) {
 export async function abrirEditar(carpeta, archivo) {
   let datos;
   try {
-    const r = await fetch("/api/nota?carpeta=" + encodeURIComponent(carpeta) + "&archivo=" + encodeURIComponent(archivo));
-    datos = await r.json();
+    datos = await leerNota(carpeta, archivo);
     if (!datos.ok) throw new Error(datos.error);
   } catch (e) { aviso("No se pudo leer la nota: " + e.message, true); return; }
   const d = dialogo();
@@ -113,7 +112,7 @@ export async function eliminarNota(carpeta, archivo, mtime) {
   let forzar = false;
   if (carpeta === "asignaturas" || carpeta === "temas") {
     try {
-      const r = await (await fetch("/api/enlazan?carpeta=" + encodeURIComponent(carpeta) + "&archivo=" + encodeURIComponent(archivo))).json();
+      const r = await leerEnlazan(carpeta, archivo);
       if (!r.ok) throw new Error(r.error);
       if (r.n) {
         const lista = r.notas.slice(0, 12).map((n) => "· " + n.split("/").pop().replace(/\.md$/i, "")).join("\n") + (r.n > 12 ? "\n· …y " + (r.n - 12) + " más" : "");

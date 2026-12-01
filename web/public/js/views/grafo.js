@@ -2,6 +2,7 @@
 // La sección se construye una vez y se reutiliza en cada repintado, para no recalcular el dibujo cuando cambian otras notas.
 import { el, seccion } from "../lib/dom.js";
 import { calcular } from "../lib/grafo-worker.js";
+import { leerGrafo, soloCasa } from "../lib/api.js";
 
 const ALTO = 560; // alto por defecto; el real lo manda el CSS (en móvil cambia): ver alto()
 const UMBRAL = 500; // más nodos visibles que esto: por defecto se muestra solo una parte (ver «limitar»)
@@ -11,7 +12,8 @@ const TIPOS_CODIGO = new Set(["code", "rationale"]);
 const ABRIBLES = /\.(md|pdf|png|jpe?g|webp|canvas)$/i; // lo que Obsidian sabe abrir
 const TIPO_TXT = { code: "Código", rationale: "Comentario de código", document: "Nota", concept: "Concepto", fuente: "Fuente de raw/", sin_crear: "Nota sin crear" };
 const CLAVE_FUENTE = "dbt-grafo-fuente";
-const leerFuente = () => { try { return localStorage.getItem(CLAVE_FUENTE) === "graphify" ? "graphify" : "enlaces"; } catch { return "enlaces"; } };
+// En la web remota solo hay grafo de enlaces (graphify vive en el PC)
+const leerFuente = () => { if (soloCasa()) return "enlaces"; try { return localStorage.getItem(CLAVE_FUENTE) === "graphify" ? "graphify" : "enlaces"; } catch { return "enlaces"; } };
 const guardarFuente = (f) => { try { localStorage.setItem(CLAVE_FUENTE, f); } catch { /* sin almacenamiento: no se recuerda */ } };
 
 let seccionEl = null;
@@ -242,8 +244,8 @@ async function cargarGrafo(conservarVista = false) {
   const pedida = filtro.fuente;
   let datos;
   try {
-    datos = await (await fetch("/api/grafo?fuente=" + pedida)).json();
-  } catch { datos = { existe: false, error: "No hay conexión con el servidor." }; }
+    datos = await leerGrafo(pedida);
+  } catch (e) { datos = { existe: false, error: soloCasa() ? "No se pudo leer el grafo: " + e.message : "No hay conexión con el servidor." }; }
   if (pedida !== filtro.fuente) return; // llegó tarde: ya se eligió otra fuente
   g = datos;
   if (!g.existe) {
@@ -279,7 +281,7 @@ function construir() {
   chkSinCrear = el("input", { type: "checkbox" });
   lblCodigo = el("label", { class: "gr-chk" }, chkCodigo, "Mostrar código");
   lblSinCrear = el("label", { class: "gr-chk" }, chkSinCrear, "Mostrar notas sin crear");
-  selFuente = el("select", { "aria-label": "Fuente del grafo" }, el("option", { value: "enlaces" }, "Fuente: Enlaces de las notas"), el("option", { value: "graphify" }, "Fuente: graphify"));
+  selFuente = el("select", { "aria-label": "Fuente del grafo" }, el("option", { value: "enlaces" }, "Fuente: Enlaces de las notas"), soloCasa() ? el("option", { value: "graphify", disabled: "" }, "Fuente: graphify (Solo disponible en casa, con el PC)") : el("option", { value: "graphify" }, "Fuente: graphify"));
   selFuente.value = filtro.fuente;
   leyenda = el("span", { class: "muted" }, "Línea discontinua: relación inferida");
   selComunidad = el("select", { "aria-label": "Filtrar por comunidad" });

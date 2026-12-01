@@ -7,6 +7,8 @@ export function el(tag, props = {}, ...kids) {
 }
 // Recurso de raw/ en la web remota (soloPC): el nombre sin enlace y esta etiqueta, porque el archivo solo está en el PC
 export const archivoPC = (nombre) => el("span", {}, nombre, " ", el("span", { class: "tag neutra" }, "Archivo en el PC"));
+// Función que en la web remota no existe porque necesita el disco del PC: su nombre y esta etiqueta, en lugar del control
+export const soloEnCasa = (que) => el("span", { class: "solo-casa" }, que, " ", el("span", { class: "tag neutra" }, "Solo disponible en casa, con el PC"));
 export const vacio = (t) => el("p", { class: "vacio" }, t);
 export const seccion = (id, titulo, extra, ...c) => el("section", { id }, el("h2", {}, titulo, extra ? el("small", {}, extra) : null), ...c);
 // tarjetas = true: en móvil (≤ 560 px) cada fila se muestra como una tarjeta con «Cabecera: valor» (css .tabla-tarjetas); la 1.ª columna es el título y la última (sin cabecera) las acciones

@@ -3,6 +3,33 @@
 // cada llamada devuelve un objeto nuevo que las vistas pueden modificar sin ensuciar el siguiente).
 // «Ver archivo» (Temas): con el modo activo se pide `?archivo=1` y llegan también los cursos archivados. El modo vive en sessionStorage (por pestaña);
 // el ETag del servidor distingue ambos cuerpos y, al cambiar de modo, se descarta el texto guardado.
+//
+// Modo remoto (la web servida desde cualquier origen que no sea localhost ni 127.0.0.1, p. ej. GitHub Pages): las mismas funciones
+// leen el panel publicado en GitHub y escriben con las operaciones del núcleo (remoto/adaptador.js, que solo se carga entonces).
+// Lo que necesita el disco del PC lanza ErrorNota 400 «Solo disponible en casa, con el PC.». Sin SSE: app.js sondea comprobarPanel().
+import { ErrorNota } from "../nucleo/error.js";
+
+const SOLO_CASA = "Solo disponible en casa, con el PC.";
+export const modoRemoto = () => { const h = globalThis.location?.hostname; return h !== undefined && h !== "localhost" && h !== "127.0.0.1"; };
+// Funciones que solo existen con el servidor del PC (procesar, importar, subir, asignar, PDF, copia, graphify)
+export const soloCasa = () => modoRemoto();
+// Error que debe llevar a la pantalla Conectar: sin conexión guardada o con el token rechazado (ErrorNota 401 en remoto)
+export const hayQueConectar = (e) => modoRemoto() && e?.estado === 401;
+// El adaptador, con cada función envuelta: un 401 en cualquier llamada avisa a app.js («dbt:conectar», que lleva a #/conectar) y se relanza
+let envuelto = null;
+async function remoto() {
+  if (envuelto) return envuelto;
+  const m = await import("../remoto/adaptador.js");
+  envuelto = Object.fromEntries(Object.entries(m).map(([k, f]) => [k, typeof f !== "function" ? f : async (...a) => {
+    try { return await f(...a); }
+    catch (e) {
+      if (hayQueConectar(e) && k !== "probarConexion" && typeof CustomEvent === "function") globalThis.dispatchEvent?.(new CustomEvent("dbt:conectar", { detail: { mensaje: e.message } }));
+      throw e;
+    }
+  }]));
+  return envuelto;
+}
+
 let etagDatos = null, textoDatos = null, modoDatos = false;
 try { modoDatos = sessionStorage.getItem("dbt.archivo") === "1"; } catch { /* sin almacenamiento: solo en memoria */ }
 export const verArchivo = () => modoDatos;
@@ -12,6 +39,7 @@ export function fijarArchivo(v) {
 }
 export async function leerDatos() {
   const archivo = modoDatos;
+  if (modoRemoto()) return (await remoto()).leerDatos({ archivo });
   const r = await fetch("/api/data" + (archivo ? "?archivo=1" : ""), etagDatos && textoDatos ? { headers: { "If-None-Match": etagDatos } } : {});
   if (r.status === 304 && textoDatos) return JSON.parse(textoDatos);
   const texto = await r.text();
@@ -26,9 +54,23 @@ async function leerJSON(url) {
   if (!r.ok || !j) throw new Error((j && j.error) || "Error " + r.status);
   return j;
 }
-export const leerFicha = (archivo) => leerJSON("/api/ficha?archivo=" + encodeURIComponent(archivo));
-export const leerRaw = () => leerJSON("/api/raw");
-export const leerPapelera = (pagina = 0) => leerJSON("/api/papelera?pagina=" + pagina);
+export const leerFicha = async (archivo) => (modoRemoto() ? (await remoto()).leerFicha(archivo) : leerJSON("/api/ficha?archivo=" + encodeURIComponent(archivo)));
+export const leerRaw = async () => (modoRemoto() ? (await remoto()).leerRaw() : leerJSON("/api/raw"));
+export const leerPapelera = async (pagina = 0) => (modoRemoto() ? (await remoto()).leerPapelera(pagina, { archivo: modoDatos }) : leerJSON("/api/papelera?pagina=" + pagina));
+// Grafo («enlaces» o «graphify»): en remoto solo el de enlaces, del panel
+export async function leerGrafo(fuente) {
+  if (modoRemoto()) return (await remoto()).leerGrafo(fuente);
+  return (await fetch("/api/grafo?fuente=" + fuente)).json();
+}
+// Frontmatter y versión de una nota (formulario Editar) y quién la enlaza (antes de eliminar). Devuelven el JSON tal cual ({ ok, … })
+export async function leerNota(carpeta, archivo) {
+  if (modoRemoto()) return (await remoto()).leerNota(carpeta, archivo, { archivo: modoDatos });
+  return (await fetch("/api/nota?carpeta=" + encodeURIComponent(carpeta) + "&archivo=" + encodeURIComponent(archivo))).json();
+}
+export async function leerEnlazan(carpeta, archivo) {
+  if (modoRemoto()) return (await remoto()).leerEnlazan(carpeta, archivo, { archivo: modoDatos });
+  return (await fetch("/api/enlazan?carpeta=" + encodeURIComponent(carpeta) + "&archivo=" + encodeURIComponent(archivo))).json();
+}
 
 // Escrituras: llevan la cabecera X-DBT que exige el servidor; devuelven el mensaje o lanzan un error legible
 // Escritura propia: con `local: true` el que llama actualiza su pantalla él mismo, así que el aviso SSE «cambio» que esta escritura provoca
@@ -36,6 +78,7 @@ export const leerPapelera = (pagina = 0) => leerJSON("/api/papelera?pagina=" + p
 let ultimaPropia = 0;
 export const escrituraPropiaReciente = () => Date.now() - ultimaPropia < 1000;
 export async function enviar(url, { local, ...opciones }) {
+  if (modoRemoto()) throw new ErrorNota(400, SOLO_CASA); // subir archivos, importar…: necesitan el disco del PC
   let r;
   try { r = await fetch(url, { method: "POST", ...opciones, headers: { "X-DBT": "1", ...(opciones.headers || {}) } }); }
   catch { throw new Error("No hay conexión con el servidor. Comprueba que «node server.js» sigue en marcha."); }
@@ -45,4 +88,16 @@ export async function enviar(url, { local, ...opciones }) {
   if (local) ultimaPropia = Date.now();
   return j.mensaje;
 }
-export const enviarJSON = (ruta, datos, { local = false } = {}) => enviar("/api/" + ruta, { local, headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+export async function enviarJSON(ruta, datos, { local = false } = {}) {
+  if (!modoRemoto()) return enviar("/api/" + ruta, { local, headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+  const mensaje = await (await remoto()).enviarJSON(ruta, datos, { archivo: modoDatos });
+  if (local) ultimaPropia = Date.now();
+  // Sin SSE en remoto: se avisa a app.js para que repinte (o, con `local`, para que marque los datos como desfasados)
+  if (typeof CustomEvent === "function") globalThis.dispatchEvent?.(new CustomEvent("dbt:escrito", { detail: { local } }));
+  return mensaje;
+}
+
+// Solo remoto: sondeo del panel (true si cambió meta.commit), prueba de credenciales y olvido del panel en memoria
+export const comprobarPanel = async () => (modoRemoto() ? (await remoto()).comprobarPanel() : false);
+export const probarConexion = async (c) => (await remoto()).probarConexion(c);
+export async function reiniciarRemoto() { if (modoRemoto()) (await remoto()).reiniciar(); }

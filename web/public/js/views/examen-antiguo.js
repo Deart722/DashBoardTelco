@@ -1,8 +1,8 @@
 // Examen antiguo: un examen real de otros años de raw/ con sus páginas originales (pdf.js), cuenta atrás, la solución tapada
 // si el PDF la trae (lib/tapar.js) y, al terminar, la solución y las casillas de los ejercicios de su ficha. Sin IA ni tokens.
-import { el, aviso, ico } from "../lib/dom.js";
+import { el, aviso, ico, soloEnCasa } from "../lib/dom.js";
 import { ymd, strip } from "../lib/formato.js";
-import { enviarJSON, leerRaw, leerFicha } from "../lib/api.js";
+import { enviarJSON, leerRaw, leerFicha, soloCasa } from "../lib/api.js";
 import { candidatos, proponer, solucionDe } from "../lib/examen-antiguo.js";
 import { zonasSolucion } from "../lib/tapar.js";
 import { abrirPdf } from "../lib/visor-pdf.js";
@@ -179,6 +179,7 @@ function casilla(f, e) {
 // Acción de menú «⋯» (tarjetas de fechas): elige el examen igual que el botón
 export const itemExamenAntiguo = (asignatura, d) => ({ texto: "Examen antiguo", accion: () => abrirExamenAntiguo({ asignatura }, d) });
 export function botonExamenAntiguo(asignatura, d, ruta) {
+  if (soloCasa()) return soloEnCasa(ruta ? "Hacerlo con el PDF" : "Examen antiguo"); // el PDF está en raw/ del PC
   const b = el("button", { type: "button", class: "btn-sec btn-peq ea-btn" }, ruta ? "Hacerlo" : "Examen antiguo");
   b.addEventListener("click", () => abrirExamenAntiguo({ asignatura, ruta }, d));
   return b;

@@ -1,8 +1,8 @@
 // Vista Apuntes: por asignatura y tema, sus apuntes, ejercicios y preguntas de repaso,
 // y los archivos de raw/ que aún no están asignados a ningún tema (p. ej. páginas importadas de OneNote).
-import { el, archivoPC, vacio, seccion, aviso, ayuda, nombrarIconos } from "../lib/dom.js";
+import { el, archivoPC, soloEnCasa, vacio, seccion, aviso, ayuda, nombrarIconos } from "../lib/dom.js";
 import { nombreDe } from "../lib/formato.js";
-import { enviarJSON, leerFicha, leerRaw } from "../lib/api.js";
+import { enviarJSON, leerFicha, leerRaw, soloCasa } from "../lib/api.js";
 import { prepararTemas, abiertasPorDefecto } from "../lib/preparacion.js";
 import { acciones, botonQuitar } from "../editar.js";
 import { botonSimulacroTema } from "./simulacro.js";
@@ -138,6 +138,8 @@ function procesarDe(carpeta, d) {
 function sinAsignar(d, temasPorAsig) {
   const n = d.nSinAsignar || 0;
   if (!n) return null;
+  // En la web remota la lista de raw/ y «Asignar» necesitan el disco del PC: solo se dice cuántos hay
+  if (soloCasa()) return el("p", { class: "muted ap-sin" }, soloEnCasa("Sin asignar: " + n + (n === 1 ? " archivo de raw/ sin tema." : " archivos de raw/ sin tema.")));
   const opciones = () => {
     const s = el("select", { "aria-label": "Tema" }, el("option", { value: "" }, "Elige tema…"));
     for (const [a, ts] of temasPorAsig) s.append(el("optgroup", { label: a }, ts.map((t) => el("option", { value: t.archivo }, t.archivo))));
@@ -190,8 +192,9 @@ export default function apuntes(d, { hoy, punto }) {
 
 // Botón «Procesar archivos» de la asignatura y avisos de numeración de sus temas (huecos y repetidos)
 function barraAsignatura(a, ts, d) {
-  const btn = el("button", { type: "button", class: "btn-sec btn-peq" }, "Procesar archivos");
-  btn.addEventListener("click", () => abrirProcesar(a, d));
+  let btn;
+  if (soloCasa()) btn = soloEnCasa("Procesar archivos");
+  else { btn = el("button", { type: "button", class: "btn-sec btn-peq" }, "Procesar archivos"); btn.addEventListener("click", () => abrirProcesar(a, d)); }
   const { huecos, repetidos } = avisosNumeracion(ts);
   const avisos = [huecos.length ? "Falta" + (huecos.length === 1 ? " el tema " : "n los temas ") + huecos.join(", ") : "", repetidos.length ? "Número repetido: " + repetidos.join(", ") : ""].filter(Boolean);
   return el("div", { class: "ap-barra" }, btn, avisos.length ? el("span", { class: "tag atencion" }, "⚠ " + avisos.join(" · ")) : null);

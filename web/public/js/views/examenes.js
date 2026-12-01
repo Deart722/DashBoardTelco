@@ -1,5 +1,6 @@
 // Vista Fechas: exámenes, entregas, prácticas y laboratorios con cuenta atrás, archivos, plan semanal y preparación.
-import { el, archivoPC, vacio, seccion, tabla, tip, aviso, ayuda } from "../lib/dom.js";
+import { el, archivoPC, soloEnCasa, vacio, seccion, tabla, tip, aviso, ayuda } from "../lib/dom.js";
+import { soloCasa } from "../lib/api.js";
 import { nombreDe, corta, MESES } from "../lib/formato.js";
 import { prepararTemas, temasDeExamen, prepExamen, prepAsignatura } from "../lib/preparacion.js";
 import { esFecha, nombreTipo, icono, leyenda } from "../lib/tipos.js";
@@ -47,7 +48,7 @@ function detalleTemas(ts, vault) {
 function archivosDe(e, a, vault) {
   const rs = e.recursos?.archivos || [];
   const input = el("input", { type: "file", multiple: "", class: "vh" });
-  const btn = el("label", { class: "btn-sec btn-peq ex-subir" }, input, "Subir archivos");
+  const btn = soloCasa() ? soloEnCasa("Subir archivos") : el("label", { class: "btn-sec btn-peq ex-subir" }, input, "Subir archivos");
   input.addEventListener("change", async () => {
     const fs = [...input.files]; if (!fs.length) return;
     try { comprobarArchivos(fs); aviso("Subiendo " + fs.length + (fs.length === 1 ? " archivo…" : " archivos…")); aviso(await subirArchivos(fs, a, { fecha: e.archivo }, e.mtime)); }
@@ -83,7 +84,7 @@ export default function examenes(d, { hoy, dias, color, punto }) {
         diaBloque(e.fecha),
         el("div", { class: "ex-tit" }, el("h3", {}, icono(e.tipo, color(a)), el("a", { href: uri(d.vault, "DashBoardTelco/examenes/" + e.archivo), title: e.archivo }, nombreCorto(e, a))),
           el("p", { class: "ex-meta" }, punto(a), el("span", {}, (a || "Sin asignatura") + " · " + nombreTipo(e.tipo) + " · " + new Date(e.fecha + "T00:00:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) + (e.hora ? " a las " + e.hora : "") + (peso ? " · " + peso : "") + (e.estado && e.estado !== "pendiente" ? " · " + e.estado : "")))),
-        el("div", { class: "ex-der" }, cuentaAtras(n), botonSimulacroFecha(e, d, { hoy }), acciones("examenes", e, [...(e.estado === "pendiente" ? [{ texto: "Marcar como hecha", accion: () => marcarHecha(e) }] : []), ...(a ? [itemExamenAntiguo(a, d)] : []), itemHoja("fecha", e.archivo)]))),
+        el("div", { class: "ex-der" }, cuentaAtras(n), botonSimulacroFecha(e, d, { hoy }), acciones("examenes", e, [...(e.estado === "pendiente" ? [{ texto: "Marcar como hecha", accion: () => marcarHecha(e) }] : []), ...(a && !soloCasa() ? [itemExamenAntiguo(a, d)] : []), itemHoja("fecha", e.archivo)]))),
       p == null ? null : el("div", { class: "ex-prep" },
         el("span", { class: "ex-etq" }, "Preparación"), barra(p, color(a), [a, "Preparación: " + pctTxt(p), "Por tema: 1/3 apuntes, 1/3 ejercicios hechos, 1/3 preguntas acertadas"]), el("b", {}, pctTxt(p))),
       plan.length ? el("div", { class: "ex-prep" }, el("span", { class: "ex-etq" }, "Plan semanal"), barra(hechas / plan.length, "var(--ink2)"), el("b", {}, hechas + "/" + plan.length)) : null,
