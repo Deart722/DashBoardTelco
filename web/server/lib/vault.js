@@ -7,101 +7,16 @@ const { Err } = require("./http");
 
 const WIKI = path.join(VAULT, "wiki");
 // El frontmatter (js-yaml incluido) vive en el núcleo compartido con el navegador; require() de un módulo ES es síncrono
-const { separar, anadirALista, load, CORE } = require("../../public/js/nucleo/frontmatter.js");
+const { separar, anadirALista } = require("../../public/js/nucleo/frontmatter.js");
+const { interpretarNota, seccionDe, rangoSeccion, anadirCasilla, anadirEjercicio, anadirArchivo } = require("../../public/js/nucleo/notas.js");
 // js-yaml ya está cargado: se conserva la función por compatibilidad con quien la llama al arrancar
 async function iniciar() {}
 
+// Lectura de disco; la interpretación (frontmatter, plan, ejercicios…) vive en el núcleo y no toca el disco
 function leerNota(ruta, carpeta) {
   const texto = fs.readFileSync(ruta, "utf8");
-  const m = texto.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const fm = m ? load(m[1], { schema: CORE }) || {} : {};
-  const nota = { ...fm, archivo: path.basename(ruta, ".md"), mtime: fs.statSync(ruta).mtimeMs };
-  if (carpeta === "examenes") {
-    // Plan: solo las casillas de la sección «## Plan semanal» (sin ella, el plan queda vacío).
-    // «linea» (desde 0) y «bruto» (texto tras la casilla) permiten marcarla desde la web comprobando que no ha cambiado
-    nota.plan = [];
-    const lp = texto.split(/\r?\n/), [ini, fin] = rangoSeccion(lp, "Plan semanal");
-    for (let linea = ini + 1; ini !== -1 && linea < fin; linea++) {
-      const l = lp[linea].match(/^\s*- \[( |x|X)\] (.*)$/);
-      if (!l) continue;
-      const sem = l[2].match(/\[sem::\s*(\d{4}-\d{2}-\d{2})\]/);
-      nota.plan.push({ hecho: l[1] !== " ", texto: l[2].replace(/\[sem::[^\]]*\]/, "").trim(), sem: sem ? sem[1] : null, linea, bruto: l[2] });
-    }
-  }
-  if (carpeta === "examenes") {
-    // Entregables (U8): casillas de la sección «## Entregables»; se marcan con /api/ejercicio/marcar (carpeta: examenes)
-    const le = texto.split(/\r?\n/), [ini, fin] = rangoSeccion(le, "Entregables");
-    nota.entregables = [];
-    for (let k = ini + 1; ini !== -1 && k < fin; k++) {
-      const l = le[k].match(/^\s*[-*] \[( |x|X)\] (.*)$/);
-      if (l) nota.entregables.push({ hecho: l[1] !== " ", texto: l[2].trim(), linea: k, bruto: l[2] });
-    }
-  }
-  if (carpeta === "temas" || carpeta === "fichas") {
-    // Ejercicios: casillas de la sección «## Ejercicios» del cuerpo del tema o de la ficha.
-    // «linea» (desde 0) y «bruto» permiten marcarlas desde la web comprobando que no han cambiado
-    const ls = texto.split(/\r?\n/), [ini, fin] = rangoSeccion(ls, "Ejercicios");
-    nota.ejercicios = [];
-    for (let k = ini + 1; ini !== -1 && k < fin; k++) {
-      const l = ls[k].match(/^\s*[-*] \[( |x|X)\] (.*)$/);
-      if (l) nota.ejercicios.push({ hecho: l[1] !== " ", texto: l[2].trim(), linea: k, bruto: l[2] });
-    }
-  }
-  if (carpeta === "fichas") {
-    // Definiciones y Resultados (U7, hoja de repaso): una línea de texto por viñeta, sin tocar las citas
-    const ls = texto.split(/\r?\n/);
-    for (const [clave, titulo] of [["definiciones", "Definiciones"], ["resultados", "Resultados"]]) {
-      const [ini, fin] = rangoSeccion(ls, titulo);
-      nota[clave] = ini === -1 ? [] : ls.slice(ini + 1, fin).map((l) => l.match(/^\s*[-*] (.*)$/)).filter(Boolean).map((m) => m[1].trim());
-    }
-  }
-  if (carpeta === "repaso") {
-    const cuerpo = texto.replace(/^---[\s\S]*?\r?\n---\r?\n?/, "");
-    const l = cuerpo.split(/\r?\n/).find((x) => x.trim() && !x.startsWith(">") && !/^Tras repasar/.test(x.trim()));
-    nota.texto = l ? l.trim() : "";
-    // Respuesta: las líneas «> …» que siguen al callout «> [!question]- Respuesta»
-    const ls = cuerpo.split(/\r?\n/), i = ls.findIndex((x) => /^>\s*\[!question\]/i.test(x));
-    const resp = [];
-    if (i !== -1) for (let j = i + 1; j < ls.length && ls[j].startsWith(">"); j++) resp.push(ls[j].replace(/^>\s?/, ""));
-    nota.respuesta = resp.join("\n").trim();
-  }
-  return nota;
+  return interpretarNota(texto, { carpeta, archivo: path.basename(ruta, ".md"), version: fs.statSync(ruta).mtimeMs });
 }
-
-// Encabezado «## <titulo>»: se compila una vez por llamada, no por línea
-const reTitulo = (titulo) => new RegExp("^##\\s+" + titulo + "\\s*$", "i");
-
-// Texto de la sección «## <titulo>» hasta el siguiente encabezado de nivel 1 o 2
-function seccionDe(texto, titulo) {
-  const re = reTitulo(titulo), l = texto.split(/\r?\n/), i = l.findIndex((x) => re.test(x.trim()));
-  if (i === -1) return "";
-  let j = i + 1; while (j < l.length && !/^#{1,2}\s/.test(l[j])) j++;
-  return l.slice(i + 1, j).join("\n");
-}
-
-// [línea del encabezado «## <titulo>», línea donde acaba la sección (excluida)]; [-1, -1] si no existe
-function rangoSeccion(lineas, titulo) {
-  const re = reTitulo(titulo), i = lineas.findIndex((x) => re.test(x.trim()));
-  if (i === -1) return [-1, -1];
-  let j = i + 1; while (j < lineas.length && !/^#{1,2}\s/.test(lineas[j])) j++;
-  return [i, j];
-}
-
-// Añade «- [ ] <texto>» al final de la sección «## <seccion>» (la crea al final de la nota si no existe)
-function anadirCasilla(texto, seccion, linea) {
-  const eol = texto.includes("\r\n") ? "\r\n" : "\n";
-  const l = texto.split(/\r?\n/), item = "- [ ] " + linea, re = reTitulo(seccion);
-  const i = l.findIndex((x) => re.test(x.trim()));
-  if (i === -1) {
-    while (l.length && l[l.length - 1].trim() === "") l.pop();
-    return [...l, "", "## " + seccion, item, ""].join(eol);
-  }
-  let j = i + 1; while (j < l.length && !/^#{1,2}\s/.test(l[j])) j++;
-  let k = j; while (k > i + 1 && l[k - 1].trim() === "") k--; // tras la última línea con texto de la sección
-  l.splice(k, 0, item);
-  return l.join(eol);
-}
-const anadirEjercicio = (texto, linea) => anadirCasilla(texto, "Ejercicios", linea);
 
 // Caché de notas: ruta -> { mtimeMs, size, nota }. Se invalida por archivo desde el vigilante (fs.watch da el nombre),
 // desde las escrituras de la propia web y con un barrido periódico de «stat» que corrige eventos perdidos.
@@ -235,8 +150,6 @@ function escribir(ruta, texto) {
 }
 
 const existeAsig = (a) => a && fs.existsSync(path.join(BASE, "asignaturas", a + ".md"));
-
-const anadirArchivo = (texto, enlace) => anadirALista(texto, "archivos", enlace);
 
 // Papelera: cada nota eliminada se guarda como «AAAA-MM-DD HHMMSS <carpeta> - <nombre>.md»; así se sabe a qué carpeta devolverla
 const PAPELERA_RE = new RegExp("^(\\d{4}-\\d{2}-\\d{2}) (\\d{2})(\\d{2})(\\d{2}) (?:(" + CARPETAS.join("|") + ") - )?(.+)\\.md$");
