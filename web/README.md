@@ -386,6 +386,8 @@ La web publicada en `https://deart722.github.io/DashBoardTelco/` no contiene dat
 
 **En la tablet:** abre la dirección de la web en el navegador, entra en «Conectar» y pega el repositorio y el token. El token queda guardado solo en ese navegador; no lo uses en equipos compartidos. «Desconectar este dispositivo» lo borra.
 
+**Fijar la versión de la herramienta (recomendado):** el flujo `panel` del repositorio de notas descarga `Deart722/DashBoardTelco` y ejecuta `construir-panel.js` con permiso de escritura sobre las notas (`contents: write`). Por defecto usa la rama `main`: es cómodo (los arreglos llegan solos), pero cualquier cambio que llegue a `main` se ejecutará con ese permiso. Para fijarlo a un commit revisado: `gh variable set DBT_HERRAMIENTA_REF -R Deart722/dashboardtelco-notas --body <sha>` (el sha de tu `HEAD` sale con `git rev-parse HEAD`; el configurador lo imprime en el paso 6). Si lo fijas, hay que actualizar la variable a mano cada vez que cambie `construir-panel.js`; para volver a `main`, `gh variable delete DBT_HERRAMIENTA_REF -R Deart722/dashboardtelco-notas`. Sin `gh`: Settings → Secrets and variables → Actions → Variables → New repository variable, nombre `DBT_HERRAMIENTA_REF`.
+
 **Obsidian Git en el móvil (opcional, solo documentado):** instala el plugin Obsidian Git, clona `dashboardtelco-notas` con el mismo token y activa «Pull al abrir» y «Commit y sync cada 10 min». Para usar el panel basta el navegador.
 
 **Solo disponible en casa, con el PC:** Procesar, Importar, Subir archivos, Asignar, PDF, copia de seguridad, grafo graphify y todo lo que depende de `raw/` (en la web remota los archivos de `raw/` aparecen como «Archivo en el PC»).

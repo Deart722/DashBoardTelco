@@ -176,6 +176,58 @@ test("configurar real: raw/ ya rastreado impide subir", () => {
   } finally { e.limpiar(); }
 });
 
+test("configurar real: raw/ en el historial (ya no rastreado) impide subir", () => {
+  const e = escenarioReal((v) => {
+    git(v, "init", "-q", "-b", "main"); git(v, "add", "-f", "raw/r.md"); git(v, "commit", "-q", "-m", "x");
+    git(v, "rm", "-q", "--cached", "raw/r.md"); git(v, "commit", "-q", "-m", "quita raw");
+  });
+  try {
+    const r = e.ejecutar("S,S,N");
+    assert.equal(r.codigo, 1, r.salida);
+    assert.match(r.salida, /ERROR: Las carpetas raw, \.obsidian o graphify-out aparecen en el historial/);
+    assert.ok(!/Notas subidas/.test(r.salida));
+    assert.equal(e.ficheros(), null, "no se ha subido nada");
+  } finally { e.limpiar(); }
+});
+
+test("configurar real: HEAD suelto da un mensaje claro y no crea commits", () => {
+  const e = escenarioReal((v, w) => {
+    git(v, "init", "-q", "-b", "main"); git(v, "add", "-f", "wiki/w.md"); git(v, "commit", "-q", "-m", "x"); git(v, "checkout", "-q", "--detach");
+  });
+  try {
+    const antes = git(e.vault, "rev-parse", "HEAD").stdout;
+    const r = e.ejecutar("S,S,N");
+    assert.equal(r.codigo, 1, r.salida);
+    assert.match(r.salida, /ERROR: El vault est. en HEAD suelto/);
+    assert.equal(git(e.vault, "rev-parse", "HEAD").stdout, antes, "no se ha creado ningun commit");
+    assert.equal(e.ficheros(), null);
+  } finally { e.limpiar(); }
+});
+
+test("configurar -Simular: espera una ejecucion nueva del flujo y explica como fijar la herramienta", () => {
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), "dbt-cfg-vault-"));
+  try {
+    const r = simular(vault);
+    assert.equal(r.codigo, 0, r.err);
+    assert.match(r.salida, /anota el id de la ejecuci.n m.s reciente/);
+    assert.match(r.salida, /hasta 60 s/);
+    assert.match(r.salida, /gh variable set DBT_HERRAMIENTA_REF -R Deart722\/dashboardtelco-notas --body <sha>/);
+    assert.match(r.salida, /MultipleInstances sea IgnoreNew/);
+    assert.match(r.salida, /raw, \.obsidian o graphify-out aparecen en el historial/);
+    assert.ok(!/autostash/.test(r.salida));
+  } finally { fs.rmSync(vault, { recursive: true, force: true }); }
+});
+
+test("configurar real sin gh: imprime los pasos a mano para fijar la herramienta", () => {
+  const e = escenarioReal();
+  try {
+    const r = e.ejecutar("S,S,N");
+    assert.equal(r.codigo, 0, r.salida);
+    assert.match(r.salida, /DBT_HERRAMIENTA_REF/);
+    assert.match(r.salida, /New repository variable/);
+  } finally { e.limpiar(); }
+});
+
 test("el script del configurador no tiene errores de sintaxis (modo real incluido)", () => {
   const cmd = `$e=$null;$t=$null;[void][Management.Automation.Language.Parser]::ParseFile('${SCRIPT}',[ref]$t,[ref]$e);exit $e.Count`;
   const r = spawnSync("powershell", ["-NoProfile", "-Command", cmd], { encoding: "utf8", windowsHide: true });

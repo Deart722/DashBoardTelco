@@ -20,7 +20,7 @@ function resp(estado, cuerpo, texto) {
 function falso(guion) {
   const llamadas = [];
   const fetch = async (url, opts = {}) => {
-    llamadas.push({ url, metodo: opts.method || "GET", cabeceras: opts.headers || {}, cuerpo: opts.body ? JSON.parse(opts.body) : null });
+    llamadas.push({ url, cache: opts.cache, metodo: opts.method || "GET", cabeceras: opts.headers || {}, cuerpo: opts.body ? JSON.parse(opts.body) : null });
     if (!guion.length) throw new Error("fetch sin guion para " + url);
     const s = guion.shift();
     return typeof s === "function" ? s(url, opts) : s;
@@ -41,6 +41,23 @@ test("ponerArchivo sin sha que ya existe da 409 'Ya existe'", async () => {
   const { fetch } = falso([resp(422, { message: "sha not supplied" })]);
   const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch });
   await assert.rejects(c.ponerArchivo("a.md", "x", null, "m"), (e) => e.estado === 409 && e.message === "Ya existe; no se sobrescribe.");
+});
+
+test("ponerArchivo sin sha: un 422 que no habla del sha es un error genérico, no 'Ya existe'", async () => {
+  const { crearClienteGitHub } = await cargar();
+  const { fetch } = falso([resp(422, { message: "Invalid request. content is not valid Base64" })]);
+  const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch });
+  await assert.rejects(c.ponerArchivo("a.md", "x", null, "m"), (e) => e.estado === 422 && /GitHub respondió 422/.test(e.message) && !/Ya existe/.test(e.message));
+});
+
+test("todas las peticiones a la API se hacen con cache no-cache", async () => {
+  const { crearClienteGitHub } = await cargar();
+  const f = falso([resp(200, { content: b64("x"), encoding: "base64", sha: "s" }), resp(200, { content: { sha: "n" } })]);
+  const c = crearClienteGitHub({ repo: "yo/notas", token: "T", fetch: f.fetch });
+  await c.leerArchivo("a.md");
+  await c.ponerArchivo("a.md", "x", "s", "m");
+  assert.equal(f.llamadas.length, 2);
+  for (const l of f.llamadas) assert.equal(l.cache, "no-cache");
 });
 
 test("ponerArchivo devuelve el sha nuevo y envía cabeceras y cuerpo", async () => {

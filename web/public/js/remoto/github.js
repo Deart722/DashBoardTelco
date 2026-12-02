@@ -35,7 +35,8 @@ export function crearClienteGitHub({ repo, token, fetch = globalThis.fetch }) {
       Accept: accept,
       "X-GitHub-Api-Version": "2022-11-28",
     };
-    const opts = { method: metodo, headers: cabeceras };
+    // no-cache: revalida siempre (el navegador no sirve refs/contents rancios tras el commit de este dispositivo).
+    const opts = { method: metodo, headers: cabeceras, cache: "no-cache" };
     if (cuerpo !== undefined) {
       cabeceras["Content-Type"] = "application/json";
       opts.body = JSON.stringify(cuerpo);
@@ -82,7 +83,14 @@ export function crearClienteGitHub({ repo, token, fetch = globalThis.fetch }) {
     const cuerpo = { message: mensaje, content: aBase64(texto) };
     if (sha) cuerpo.sha = sha;
     const r = await pedir("PUT", `/contents/${codificarRuta(ruta)}`, { cuerpo });
-    if (r.status === 409 || r.status === 422) throw new ErrorNota(409, sha ? CAMBIO : MSG_EXISTE);
+    if (r.status === 409) throw new ErrorNota(409, sha ? CAMBIO : MSG_EXISTE);
+    if (r.status === 422) {
+      // Solo es «ya existe» si GitHub lo indica (pide el sha); cualquier otro 422 es un error genérico.
+      const m = await mensajeDe(r);
+      if (sha) throw new ErrorNota(409, CAMBIO);
+      if (/sha/i.test(m)) throw new ErrorNota(409, MSG_EXISTE);
+      throw new ErrorNota(422, `GitHub respondió 422 al guardar la nota${m ? ": " + m : "."}`);
+    }
     const j = await json(r, "guardar la nota");
     return j.content.sha;
   }

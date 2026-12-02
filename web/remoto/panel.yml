@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Deart722/DashBoardTelco
+          # Fijar la herramienta: gh variable set DBT_HERRAMIENTA_REF -R <repo de notas> --body <sha>. Sin variable, usa main.
+          ref: ${{ vars.DBT_HERRAMIENTA_REF || 'main' }}
           path: herramienta
       - uses: actions/setup-node@v4
         with:

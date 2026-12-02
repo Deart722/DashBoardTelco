@@ -11,7 +11,7 @@ const SIN_CONECTAR = "Este dispositivo aún no está conectado a tu repositorio 
 
 export default function conectar() {
   if (!modoRemoto()) return el("section", { id: "conectar" },
-    el("p", {},"En casa no hace falta: esta web lee las notas directamente del PC. Conecta solo la web de GitHub Pages (en la tablet o en otro equipo)."));
+    el("p", {}, "En casa no hace falta: esta web lee las notas directamente del PC. Conecta solo la web de GitHub Pages (en la tablet o en otro equipo)."));
 
   const guardada = leerConexion();
   const situacion = el("p", { class: "muted" }, guardada ? "Este dispositivo está conectado a " + guardada.repo + "." : SIN_CONECTAR);

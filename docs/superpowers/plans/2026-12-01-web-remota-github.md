@@ -226,7 +226,7 @@
 - Test: `web/test/sincronizar.test.js` (crea un repositorio remoto desnudo y dos clones temporales, ejecuta el script con `-Vault <clon>` y `-Registro <dir>`)
 
 **Interfaces:**
-- `sincronizar-notas.ps1 [-Vault C:\Vault] [-Registro C:\Proyectos\DashBoardTelco\web\.sync]`: `git pull --rebase --autostash`; si falla, `git rebase --abort`, escribe `ERROR` y sale sin subir; si no, `git add -A` (el `.gitignore` de lista blanca decide), commit `pc: sincronización AAAA-MM-DD HH:MM` si hay cambios, `git push`. Escribe `sync.log` (líneas `OK`/`ERROR`) y `estado.json`.
+- `sincronizar-notas.ps1 [-Vault C:\Vault] [-Registro C:\Proyectos\DashBoardTelco\web\.sync]`: guarda inicial contra conflictos o rebase sin terminar; escribe `raw-indice.json`; `git add -A` (el `.gitignore` de lista blanca decide); commit `pc: sincronización AAAA-MM-DD HH:MM` si hay cambios; `git pull --rebase` (sin autostash); si falla, `git rebase --abort`, escribe `ERROR` y sale sin subir; si no, `git push`. Escribe `sync.log` (líneas `OK`/`ERROR`) y `estado.json`.
 
 - [ ] **Step 1: Write the failing tests:** `sube un cambio local`; `baja un cambio remoto`; `con conflicto no sube nada y escribe ERROR en estado.json`; `/api/sync devuelve el estado`.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.

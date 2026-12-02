@@ -31,6 +31,8 @@ test("panel.yml tiene concurrency panel sin cancelar, permisos contents write y 
   const usos = pasos(doc).filter((p) => p.uses);
   assert.ok(usos.some((p) => p.uses === "actions/checkout@v4" && p.with.path === "notas"));
   assert.ok(usos.some((p) => p.uses === "actions/checkout@v4" && p.with.path === "herramienta" && p.with.repository === "Deart722/DashBoardTelco"));
+  const herr = usos.find((p) => p.with.path === "herramienta");
+  assert.equal(herr.with.ref, "${{ vars.DBT_HERRAMIENTA_REF || 'main' }}", "la ref de la herramienta es configurable (variable del repositorio) y por defecto main");
   assert.ok(usos.some((p) => p.uses === "actions/setup-node@v4" && String(p.with["node-version"]) === "24"));
 });
 
