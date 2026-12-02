@@ -31,6 +31,31 @@ git clone https://github.com/Deart722/DashBoardTelco.git C:\Proyectos\DashBoardT
 
 Las carpetas de datos (`asignaturas/`, `temas/`, `examenes/`…) se van creando cuando añades cosas desde la web.
 
+## Usarlo fuera de casa (tablet o PC apagado)
+
+La misma web está publicada en GitHub Pages: **https://deart722.github.io/DashBoardTelco/**. No contiene datos: lee y escribe tus notas en un **repositorio privado** de GitHub (`<usuario>/dashboardtelco-notas`) con un token que guardas solo en el navegador de cada dispositivo. Es gratis (GitHub Free, Pages y Actions).
+
+- **Qué puedes hacer fuera:** ver todo, repasar preguntas, marcar ejercicios y tareas del plan, registrar sesiones y calificaciones, añadir asignaturas, temas, fechas y preguntas, editar, eliminar y restaurar de la papelera.
+- **Solo en casa, con el PC:** procesar archivos, importar fechas, subir archivos a `raw/`, el examen antiguo en PDF y el grafo de graphify.
+- **Cómo se mantiene al día:** un flujo de GitHub Actions (`panel`) rehace el panel en cada cambio del repositorio de notas, y la tarea de Windows `SincronizarNotas` sube y baja los cambios del vault cada 10 minutos.
+
+**Puesta en marcha (una vez):**
+
+1. Ejecuta el configurador desde la terminal y responde `S/N` a cada paso. Crea el repositorio privado, sube las notas (nunca `raw/` ni `.obsidian/`), activa Pages, lanza el panel y crea la tarea de sincronización:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\Proyectos\DashBoardTelco\web\tools\configurar-remoto.ps1
+   ```
+   Si la tarea programada falla con «Acceso denegado», vuelve a ejecutarlo desde una PowerShell abierta como administrador.
+2. Crea un **token de grano fino** en https://github.com/settings/personal-access-tokens/new:
+   - **Repository access:** «Only select repositories» y solo `dashboardtelco-notas` (no añadas `DashBoardTelco`).
+   - **Permissions:** con «+ Add permissions», **Contents → Read and write**. **Metadata → Read-only** se pone solo. Quita cualquier otro permiso (Actions, Artifact metadata, Codespaces metadata…).
+   - **Generate token** y cópialo.
+3. Abre la web de Pages en la tablet o el móvil, entra en **Conectar**, pega el token y pulsa «Conectar este dispositivo».
+
+> El token es como una contraseña: pégalo solo en la pantalla Conectar, nunca en chats, correos ni archivos. Si se expone, revócalo en https://github.com/settings/personal-access-tokens y crea otro. «Desconectar este dispositivo» lo borra del navegador.
+
+Los detalles (pasos a mano si falla el configurador, fijar la versión del flujo, conflictos) están en **[web/README.md](web/README.md#usar-dashboardtelco-fuera-de-casa)**.
+
 ## Estructura del vault
 
 ```
