@@ -292,7 +292,7 @@ th { color:var(--muted); font-weight:600; font-size:var(--t-xs); text-transform:
 
 /* 13 Fechas (exámenes, entregas, prácticas, laboratorios) */
 .ex-nota { font-size:var(--t-sm); margin:0 0 14px; max-width:75ch; }
-.ex-lista { display:grid; gap:12px; }
+.ex-lista { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .ex-card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh); padding:16px 18px; }
 .ex-cab { display:grid; grid-template-columns:56px minmax(0,1fr) auto; align-items:start; gap:14px; }
 .ex-dia { text-align:center; line-height:1.1; padding:7px 0; border-radius:var(--r-sm); background:var(--surface-2); }
