@@ -384,6 +384,12 @@ La web publicada en `https://deart722.github.io/DashBoardTelco/` no contiene dat
 6. Crea la tarea `SincronizarNotas` en el Programador de tareas: cada 10 minutos y al iniciar sesión, oculta, sin instancias en paralelo, con la acción `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repositorio>\web\tools\sincronizar-notas.ps1 -Vault C:\Vault -Registro <repositorio>\web\.sync`.
 7. Crea el token (ver paso 8 de arriba).
 
+**Crear el token paso a paso** (`https://github.com/settings/personal-access-tokens/new`, token de grano fino):
+1. **Repository access:** marca «Only select repositories» y elige solo `Deart722/dashboardtelco-notas` (el del candado). No añadas `Deart722/DashBoardTelco`: la web pública no lo necesita.
+2. **Permissions → Repositories:** con «+ Add permissions» añade **Contents → Read and write**. **Metadata → Read-only** es obligatorio y se pone solo. Quita con la × cualquier otro permiso (Actions, Artifact metadata, Codespaces metadata…): al final solo quedan esos dos.
+3. **Generate token**, cópialo y pégalo únicamente en la pantalla «Conectar» de la web. No lo pegues en chats, correos ni archivos; si se expone, revócalo en `https://github.com/settings/personal-access-tokens` y crea otro.
+4. Cuando caduque, crea uno nuevo igual y vuelve a pegarlo en «Conectar» en cada dispositivo.
+
 **En la tablet:** abre la dirección de la web en el navegador, entra en «Conectar» y pega el repositorio y el token. El token queda guardado solo en ese navegador; no lo uses en equipos compartidos. «Desconectar este dispositivo» lo borra.
 
 **Fijar la versión de la herramienta (recomendado):** el flujo `panel` del repositorio de notas descarga `Deart722/DashBoardTelco` y ejecuta `construir-panel.js` con permiso de escritura sobre las notas (`contents: write`). Por defecto usa la rama `main`: es cómodo (los arreglos llegan solos), pero cualquier cambio que llegue a `main` se ejecutará con ese permiso. Para fijarlo a un commit revisado: `gh variable set DBT_HERRAMIENTA_REF -R Deart722/dashboardtelco-notas --body <sha>` (el sha de tu `HEAD` sale con `git rev-parse HEAD`; el configurador lo imprime en el paso 6). Si lo fijas, hay que actualizar la variable a mano cada vez que cambie `construir-panel.js`; para volver a `main`, `gh variable delete DBT_HERRAMIENTA_REF -R Deart722/dashboardtelco-notas`. Sin `gh`: Settings → Secrets and variables → Actions → Variables → New repository variable, nombre `DBT_HERRAMIENTA_REF`.
