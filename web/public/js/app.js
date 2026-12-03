@@ -1,11 +1,12 @@
 // Interfaz de DashBoardTelco: pide los datos al servidor, pinta la vista elegida y se actualiza sola cuando cambian las notas.
 // Cada vista es una ruta «#/<ruta>» (RUTAS) que junta una o varias secciones de js/views/.
 // Para añadir una sección: crea js/views/<vista>.js con una función (datos, contexto) => <section> y añádela a una ruta de RUTAS.
-// Web remota (GitHub Pages, lib/api.js modoRemoto): sin SSE; se sondea el panel al volver a la pestaña y cada 60 s, y un token
+// Web remota (GitHub Pages, lib/api.js modoRemoto): sin SSE; se sondea el panel al volver a la pestaña y cada 60 s (y main cada
+// 10 s, para ver antes los cambios de otros dispositivos), y un token
 // que falta o que GitHub rechaza lleva a #/conectar (views/conectar.js), que se pinta sin datos.
 import { el, ico, nombrarIconos } from "./lib/dom.js";
 import { mayus, corta } from "./lib/formato.js";
-import { leerDatos, escrituraPropiaReciente, modoRemoto, hayQueConectar, comprobarPanel } from "./lib/api.js";
+import { leerDatos, escrituraPropiaReciente, modoRemoto, hayQueConectar, comprobarPanel, comprobarMain } from "./lib/api.js";
 import conectar from "./views/conectar.js";
 import { fijarMotivo } from "./remoto/conexion.js";
 import { contexto } from "./lib/contexto.js";
@@ -201,6 +202,8 @@ function iniciarSSE() {
 }
 
 // Web remota: sin SSE. Al volver a la pestaña y cada 60 s con ella visible se mira meta.json del panel; si cambió el commit, se recarga.
+// Además, cada 10 s (y al volver a la pestaña) se mira la punta de main (comprobarMain, con ETag): si otro dispositivo cambió notas,
+// se repintan ya con la superposición ajena, sin esperar al panel. Sin nada en segundo plano: con la pestaña oculta no se pregunta.
 function iniciarRemoto() {
   for (const n of document.querySelectorAll("[data-solo-remoto]")) n.hidden = false; // enlace «Conectar» del menú
   let sondeando = false;
@@ -214,8 +217,17 @@ function iniciarRemoto() {
     catch (e) { if (!hayQueConectar(e)) ponerEstado("Sin conexión con GitHub: " + e.message, true); } // el 401 ya lo lleva «dbt:conectar»
     finally { sondeando = false; }
   };
+  // Errores: 401 lo lleva «dbt:conectar»; límites y red los absorbe comprobarMain (pausa y queda el sondeo de 60 s)
+  const rapido = async () => {
+    if (document.visibilityState !== "visible" || sondeando || !ultimos || RUTAS[rutaActual()].sinDatos) return;
+    sondeando = true;
+    try { if (await comprobarMain()) await cargar(); } // cargar repinta conservando foco y formularios (lib/repintado.js)
+    catch { /* el 401 ya lo lleva «dbt:conectar» */ }
+    finally { sondeando = false; }
+  };
   setInterval(sondear, 60000);
-  document.addEventListener("visibilitychange", sondear);
+  setInterval(rapido, 10000);
+  document.addEventListener("visibilitychange", async () => { await sondear(); await rapido(); });
   // Escritura propia: la superposición ya la refleja; se repinta (o, con `local`, la vista ya lo hizo y solo se marcan desfasados)
   window.addEventListener("dbt:escrito", async (e) => {
     if (e.detail?.local) desfasados = true; else await cargar();

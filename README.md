@@ -37,7 +37,7 @@ La misma web está publicada en GitHub Pages: **https://deart722.github.io/DashB
 
 - **Qué puedes hacer fuera:** ver todo, repasar preguntas, marcar ejercicios y tareas del plan, registrar sesiones y calificaciones, añadir asignaturas, temas, fechas y preguntas, editar, eliminar y restaurar de la papelera.
 - **Solo en casa, con el PC:** procesar archivos, importar fechas, subir archivos a `raw/`, el examen antiguo en PDF y el grafo de graphify.
-- **Cómo se mantiene al día:** un flujo de GitHub Actions (`panel`) rehace el panel en cada cambio del repositorio de notas, y la tarea de Windows `SincronizarNotas` sube y baja los cambios del vault cada 10 minutos.
+- **Cómo se mantiene al día:** un flujo de GitHub Actions (`panel`) rehace el panel en cada cambio del repositorio de notas (1–2 min); mientras tanto, con la web abierta, cada dispositivo mira cada 10 s si otro cambió notas y las muestra ya (unos 10–15 s), y la tarea de Windows `SincronizarNotas` sube y baja los cambios del vault cada 10 minutos.
 
 **Puesta en marcha (una vez):**
 

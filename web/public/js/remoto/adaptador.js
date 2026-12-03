@@ -12,8 +12,8 @@ import * as operaciones from "../nucleo/operaciones.js";
 import { leerPapelera as listaPapelera, rutaNota } from "../nucleo/almacen.js";
 import { separar } from "../nucleo/frontmatter.js";
 import { crearClienteGitHub } from "./github.js";
-import { crearAlmacenGitHub } from "./almacen-github.js";
-import { leerConexion } from "./conexion.js";
+import { crearAlmacenGitHub, aplicarEntradas, partes, CLAVE_SUPERPUESTAS } from "./almacen-github.js";
+import { leerConexion, CLAVE_AJENAS } from "./conexion.js";
 
 export const SOLO_CASA = "Solo disponible en casa, con el PC.";
 export const PANEL_PREPARANDO = "El panel se está preparando en GitHub; vuelve a intentarlo en un par de minutos.";
@@ -72,7 +72,8 @@ async function datosDe(cliente, p, archivo) {
 
 async function almacen({ archivo = false } = {}) {
   const { cliente, p } = await panel();
-  const datos = await datosDe(cliente, p, archivo);
+  // Los cambios ajenos se aplican como si fueran del panel (así la superposición propia y las versiones con que se escribe los ven)
+  const datos = archivo ? await datosDe(cliente, p, archivo) : conAjenas(p);
   return { p, datos, a: crearAlmacenGitHub({ cliente, datos, grafo: p.grafo, papelera: p.papelera, raw: p.raw }) };
 }
 
@@ -155,6 +156,85 @@ export async function comprobarPanel() {
   if (!meta || (meta.commit ?? null) === p.commit) return false;
   if (estado === e) e.panel = null;
   return true;
+}
+
+// ---------- Sondeo rápido: cambios de otros dispositivos ----------
+// Cada ~10 s (app.js, pestaña visible) se mira la punta de main con ETag: un 304 no gasta cupo. Si main va por delante del panel
+// (meta.commit) y de lo ya aplicado, un compare dice qué notas cambiaron; se leen solo esas en ese commit y se guardan como
+// superposición «ajena» en localStorage (CLAVE_AJENAS: { base, head, t, entradas: [{ rel, carpeta, archivo, sha, texto }] }).
+// Las entradas son el estado de cada nota en «head», así que valen sobre cualquier panel anterior; se descartan cuando el panel
+// llega a «head» o a las TTL_AJENAS. Solo notas de las carpetas de datos.json: la papelera, wiki/, los agregados (recursos,
+// grafo, fichas…) y el modo «Ver archivo» esperan al panel. Las notas que este dispositivo escribió y ya tiene superpuestas
+// (mismo sha) no se leen ni repintan. 403/429 o sin red: pausa de PAUSA_RAPIDO (queda el sondeo de meta.json cada 60 s); 401 se lanza.
+const TTL_AJENAS = 30 * 60 * 1000;
+const PAUSA_RAPIDO = 10 * 60 * 1000;
+
+function leerClave(k, defecto) {
+  try { return JSON.parse(globalThis.localStorage?.getItem(k) || "null") ?? defecto; } catch { return defecto; }
+}
+function ponerAjenas(v) {
+  try { if (v) globalThis.localStorage?.setItem(CLAVE_AJENAS, JSON.stringify(v)); else globalThis.localStorage?.removeItem(CLAVE_AJENAS); }
+  catch { /* sin almacenamiento: el panel llegará en un par de minutos */ }
+}
+// Superposición ajena vigente para este panel (o null; la caducada o ya reflejada se borra)
+function ajenasDe(p) {
+  const v = leerClave(CLAVE_AJENAS, null);
+  if (!v || !Array.isArray(v.entradas)) return null;
+  if (v.head === p.commit || !(Date.now() - Number(v.t) < TTL_AJENAS)) { ponerAjenas(null); return null; }
+  return v;
+}
+function conAjenas(p) {
+  const v = ajenasDe(p);
+  return v && v.entradas.length ? aplicarEntradas(p.datos, v.entradas) : p.datos;
+}
+const firma = (entradas) => JSON.stringify((entradas || []).map((e) => [e.rel, e.sha]));
+
+// true si hay cambios ajenos nuevos que pintar (la próxima lectura ya los trae)
+export async function comprobarMain() {
+  const e = estado;
+  if (!e || !e.panel || (e.pausa && Date.now() < e.pausa)) return false;
+  let p;
+  try { p = await e.panel; } catch { return false; }
+  try {
+    const r = await e.cliente.refMain(e.etag || null);
+    if (!r) return false; // 304: main no se movió
+    const hay = await aplicarMain(e, p, r.sha);
+    e.etag = r.etag; // solo si todo fue bien: tras un fallo se vuelve a mirar entera
+    return hay;
+  } catch (err) {
+    if (err.estado === 401) throw err;
+    e.etag = null;
+    e.pausa = Date.now() + PAUSA_RAPIDO;
+    return false;
+  }
+}
+
+async function aplicarMain(e, p, head) {
+  const previas = ajenasDe(p);
+  if (head === p.commit || (previas && previas.head === head)) return false;
+  const { archivos } = await e.cliente.comparar(p.commit, head); // si no es completo, se aplica lo que hay y el panel completa el resto
+  const propias = leerClave(CLAVE_SUPERPUESTAS, []);
+  const esPropia = (ruta, sha) => Array.isArray(propias) && propias.some((x) => x && x.rel === ruta && (x.sha === sha || (sha && Array.isArray(x.escritos) && x.escritos.includes(sha))));
+  const cambios = [];
+  for (const f of archivos) {
+    if (f.anterior) cambios.push({ ruta: f.anterior, sha: null });
+    cambios.push({ ruta: f.ruta, sha: f.estado === "removed" ? null : f.sha });
+  }
+  const entradas = [];
+  for (const c of cambios) {
+    const pt = partes(c.ruta);
+    if (!pt || !Array.isArray(p.datos[pt.carpeta]) || esPropia(c.ruta, c.sha)) continue;
+    const enPanel = p.datos[pt.carpeta].find((n) => n.archivo === pt.archivo);
+    if (c.sha === null ? !enPanel : enPanel?.mtime === c.sha) continue; // el panel ya lo tiene así
+    let texto = null;
+    if (c.sha !== null) {
+      try { texto = (await e.cliente.leerArchivo(c.ruta, head)).texto; }
+      catch (err) { if (err.estado === 404) continue; throw err; }
+    }
+    entradas.push({ rel: c.ruta, ...pt, sha: c.sha, texto });
+  }
+  ponerAjenas({ base: p.commit, head, t: Date.now(), entradas });
+  return firma(entradas) !== firma(previas?.entradas);
 }
 
 // Prueba unas credenciales antes de guardarlas: true si hay panel, false si el repositorio responde pero el panel aún no existe.

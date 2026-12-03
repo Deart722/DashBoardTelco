@@ -21,11 +21,27 @@ export const TTL_SUPERPUESTAS = 6 * 60 * 60 * 1000; // 6 horas
 const EN_PAPELERA = "papelera"; // «base» de una nota que el panel lista en la papelera (papelera.json no lleva sha)
 
 // «DashBoardTelco/<carpeta>/<archivo>.md» -> { carpeta, archivo } (carpeta de notas o «papelera»); null para cualquier otra ruta
-function partes(rel) {
+export function partes(rel) {
   const m = String(rel).match(/^([^/]+)\/([^/]+)\/([^/]+)\.md$/i);
   if (!m || m[1] !== BASE || !(CARPETAS.includes(m[2]) || m[2] === "papelera")) return null;
   return { carpeta: m[2], archivo: m[3] };
 }
+// Aplica entradas { carpeta, archivo, sha, texto } (sha null = ya no está) a unos datos del panel; devuelve una copia y no toca «d».
+// La usan la superposición propia (abajo) y la ajena (cambios de otros dispositivos, adaptador.js).
+export function aplicarEntradas(d, entradas) {
+  const out = { ...d };
+  for (const e of entradas) {
+    if (!Array.isArray(d[e.carpeta])) continue;
+    if (out[e.carpeta] === d[e.carpeta]) out[e.carpeta] = [...d[e.carpeta]];
+    const arr = out[e.carpeta], i = arr.findIndex((n) => n.archivo === e.archivo);
+    if (e.sha === null) { if (i !== -1) arr.splice(i, 1); continue; }
+    // Se reinterpreta la nota escrita; los agregados del panel (recursos…) se conservan aunque queden desfasados
+    const nota = { ...(i !== -1 ? arr[i] : {}), ...interpretarNota(e.texto, { carpeta: e.carpeta, archivo: e.archivo, version: e.sha }) };
+    if (i !== -1) arr[i] = nota; else arr.push(nota);
+  }
+  return out;
+}
+
 const nombreDe = (rel) => String(rel).split("/").pop().replace(/\.md$/i, "");
 
 // «ahora» (ms) se puede inyectar para las pruebas de caducidad.
@@ -99,17 +115,7 @@ export function crearAlmacenGitHub({ cliente, datos = {}, grafo = { enlaces: [] 
   // «pap»: la lista de papelera.json con la que comprobar las entradas de la papelera (por defecto, la de la creación);
   // si el adaptador recarga el panel, pasa la nueva.
   function superponer(d, pap = papelera) {
-    const lista = vigentes(d, pap), out = { ...d };
-    for (const e of lista) {
-      if (!Array.isArray(d[e.carpeta])) continue;
-      if (out[e.carpeta] === d[e.carpeta]) out[e.carpeta] = [...d[e.carpeta]];
-      const arr = out[e.carpeta], i = arr.findIndex((n) => n.archivo === e.archivo);
-      if (e.sha === null) { if (i !== -1) arr.splice(i, 1); continue; }
-      // Se reinterpreta la nota escrita; los agregados del panel (recursos…) se conservan aunque queden desfasados
-      const nota = { ...(i !== -1 ? arr[i] : {}), ...interpretarNota(e.texto, { carpeta: e.carpeta, archivo: e.archivo, version: e.sha }) };
-      if (i !== -1) arr[i] = nota; else arr.push(nota);
-    }
-    return out;
+    return aplicarEntradas(d, vigentes(d, pap));
   }
 
   // ---------- Interfaz Almacen ----------

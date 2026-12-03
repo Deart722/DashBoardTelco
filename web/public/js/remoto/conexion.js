@@ -4,6 +4,8 @@ const CLAVE = "dbt.remoto.conexion";
 // La misma clave que CLAVE_SUPERPUESTAS de remoto/almacen-github.js (lo comprueba test/remoto-api.test.js); se copia para no
 // cargar el núcleo solo por una constante.
 export const CLAVE_SUPERPUESTAS = "dbt.remoto.superpuestas";
+// Cambios de otros dispositivos aún no reflejados en el panel (sondeo rápido de remoto/adaptador.js)
+export const CLAVE_AJENAS = "dbt.remoto.ajenas";
 
 export function leerConexion() {
   try {
@@ -24,7 +26,7 @@ let motivo = "";
 export const fijarMotivo = (texto) => { motivo = texto || ""; };
 export const motivoConexion = () => motivo;
 
-// Borra el token y los cambios propios pendientes de este dispositivo
+// Borra el token, los cambios propios pendientes de este dispositivo y los ajenos ya leídos
 export function olvidarConexion() {
-  for (const k of [CLAVE, CLAVE_SUPERPUESTAS]) { try { localStorage.removeItem(k); } catch { /* sin almacenamiento: no había nada */ } }
+  for (const k of [CLAVE, CLAVE_SUPERPUESTAS, CLAVE_AJENAS]) { try { localStorage.removeItem(k); } catch { /* sin almacenamiento: no había nada */ } }
 }

@@ -99,5 +99,7 @@ export async function enviarJSON(ruta, datos, { local = false } = {}) {
 
 // Solo remoto: sondeo del panel (true si cambió meta.commit), prueba de credenciales y olvido del panel en memoria
 export const comprobarPanel = async () => (modoRemoto() ? (await remoto()).comprobarPanel() : false);
+// Sondeo rápido (~10 s): true si hay cambios de otros dispositivos que pintar (remoto/adaptador.js)
+export const comprobarMain = async () => (modoRemoto() ? (await remoto()).comprobarMain() : false);
 export const probarConexion = async (c) => (await remoto()).probarConexion(c);
 export async function reiniciarRemoto() { if (modoRemoto()) (await remoto()).reiniciar(); }
