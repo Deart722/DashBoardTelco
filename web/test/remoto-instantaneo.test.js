@@ -171,3 +171,43 @@ test("una nota movida a la papelera en otro dispositivo (renombrada) sale de su 
   assert.equal(await api.comprobarMain(), true);
   assert.deepEqual((await api.leerDatos()).repaso, []);
 });
+
+test("editar aquí una nota que cambió en otro dispositivo: tras el commit propio se sigue viendo la edición propia", async () => {
+  const gh = github({ panel: PANEL(), archivos: { [REL_P1]: { texto: preg(""), sha: "sha2" } } });
+  const { api } = await preparar(gh);
+  gh.head = "c2";
+  gh.compara = [{ filename: REL_P1, status: "modified", sha: "sha2" }];
+  assert.equal(await api.comprobarMain(), true);
+  assert.equal((await api.leerDatos()).repaso[0].mtime, "sha2");
+  await api.enviarJSON("repaso/responder", { archivo: P1, mtime: "sha2", acierto: true }); // escribe nuevo1 sobre la versión ajena
+  gh.head = "c3";
+  gh.compara = [{ filename: REL_P1, status: "modified", sha: "nuevo1" }];
+  assert.equal(await api.comprobarMain(), false); // commit propio: no se repinta
+  const d = await api.leerDatos();
+  assert.equal(d.repaso[0].mtime, "nuevo1");
+  assert.equal(d.repaso[0].ultimo, "acierto");
+});
+
+test("si el panel salta a un commit posterior al de la superposición ajena, se descarta y manda el panel", async () => {
+  const gh = github({ panel: PANEL(), archivos: { [REL_P1]: { texto: preg("acierto"), sha: "sha2" } } });
+  const { api, ls } = await preparar(gh);
+  gh.head = "c2";
+  gh.compara = [{ filename: REL_P1, status: "modified", sha: "sha2" }];
+  assert.equal(await api.comprobarMain(), true);
+  gh.head = "c3";
+  gh.panel = PANEL("c3", [{ archivo: P1, tipo: "pregunta", mtime: "sha3", del_panel: true }]);
+  assert.equal(await api.comprobarPanel(), true);
+  const d = await api.leerDatos();
+  assert.equal(d.repaso[0].mtime, "sha3");
+  assert.equal(ls.getItem(AJENAS), null);
+  const antes = refs(gh).length;
+  assert.equal(await api.comprobarMain(), false);
+  assert.equal(refs(gh)[antes].inm, undefined); // ETag olvidado al cambiar el panel: se revalida
+});
+
+test("con meta.json sin commit no se consulta main ni se hace compare/null", async () => {
+  const gh = github({ panel: PANEL(null) });
+  const { api } = await preparar(gh);
+  assert.equal(await api.comprobarMain(), false);
+  assert.equal(refs(gh).length, 0);
+});

@@ -154,7 +154,7 @@ export async function comprobarPanel() {
   try { p = await e.panel; } catch { return false; }
   const meta = await e.cliente.leerPanel("meta.json");
   if (!meta || (meta.commit ?? null) === p.commit) return false;
-  if (estado === e) e.panel = null;
+  if (estado === e) { e.panel = null; e.etag = null; e.aplicado = null; } // panel nuevo: la próxima consulta de main revalida
   return true;
 }
 
@@ -180,7 +180,9 @@ function ponerAjenas(v) {
 function ajenasDe(p) {
   const v = leerClave(CLAVE_AJENAS, null);
   if (!v || !Array.isArray(v.entradas)) return null;
-  if (v.head === p.commit || !(Date.now() - Number(v.t) < TTL_AJENAS)) { ponerAjenas(null); return null; }
+  // Solo vale sobre el panel con que se calculó: si el panel llegó a su head o saltó a otro commit (quizá posterior), se descarta
+  // y el siguiente sondeo de main (ETag olvidado en comprobarPanel) la recalcula desde el panel nuevo si hace falta
+  if (v.base !== p.commit || v.head === p.commit || !(Date.now() - Number(v.t) < TTL_AJENAS)) { ponerAjenas(null); return null; }
   return v;
 }
 function conAjenas(p) {
@@ -195,6 +197,7 @@ export async function comprobarMain() {
   if (!e || !e.panel || (e.pausa && Date.now() < e.pausa)) return false;
   let p;
   try { p = await e.panel; } catch { return false; }
+  if (!p.commit) return false; // panel sin commit en meta.json: no hay base con la que comparar
   try {
     const r = await e.cliente.refMain(e.etag || null);
     if (!r) return false; // 304: main no se movió
@@ -211,7 +214,9 @@ export async function comprobarMain() {
 
 async function aplicarMain(e, p, head) {
   const previas = ajenasDe(p);
-  if (head === p.commit || (previas && previas.head === head)) return false;
+  if (head === p.commit) { if (previas) ponerAjenas(null); return !!previas; }
+  if (e.aplicado === head || (previas && previas.head === head)) return false; // e.aplicado: en memoria, por si localStorage falla
+  const previa = (rel) => previas?.entradas.find((x) => x.rel === rel);
   const { archivos } = await e.cliente.comparar(p.commit, head); // si no es completo, se aplica lo que hay y el panel completa el resto
   const propias = leerClave(CLAVE_SUPERPUESTAS, []);
   const esPropia = (ruta, sha) => Array.isArray(propias) && propias.some((x) => x && x.rel === ruta && (x.sha === sha || (sha && Array.isArray(x.escritos) && x.escritos.includes(sha))));
@@ -223,9 +228,14 @@ async function aplicarMain(e, p, head) {
   const entradas = [];
   for (const c of cambios) {
     const pt = partes(c.ruta);
-    if (!pt || !Array.isArray(p.datos[pt.carpeta]) || esPropia(c.ruta, c.sha)) continue;
+    if (!pt || !Array.isArray(p.datos[pt.carpeta])) continue;
+    // Propia: la cubre la superposición propia, pero su «base» es la versión ajena que había; se conserva esa entrada ajena
+    // para que la propia siga vigente hasta que llegue el panel
+    if (esPropia(c.ruta, c.sha)) { const v = previa(c.ruta); if (v) entradas.push(v); continue; }
     const enPanel = p.datos[pt.carpeta].find((n) => n.archivo === pt.archivo);
     if (c.sha === null ? !enPanel : enPanel?.mtime === c.sha) continue; // el panel ya lo tiene así
+    const v = previa(c.ruta);
+    if (v && v.sha === c.sha) { entradas.push(v); continue; } // ya leída en un sondeo anterior
     let texto = null;
     if (c.sha !== null) {
       try { texto = (await e.cliente.leerArchivo(c.ruta, head)).texto; }
@@ -234,6 +244,7 @@ async function aplicarMain(e, p, head) {
     entradas.push({ rel: c.ruta, ...pt, sha: c.sha, texto });
   }
   ponerAjenas({ base: p.commit, head, t: Date.now(), entradas });
+  e.aplicado = head;
   return firma(entradas) !== firma(previas?.entradas);
 }
 

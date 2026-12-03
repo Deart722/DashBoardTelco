@@ -149,7 +149,14 @@ function pintar(d) {
 const estado = document.getElementById("estado"), estadoError = document.getElementById("estado-error");
 // #estado no es una región viva (cada recarga por SSE la cambia y no debe anunciarse); solo los errores se anuncian, en #estado-error
 function ponerEstado(texto, error = false) { estado.textContent = texto; estadoError.textContent = error ? texto : ""; }
-async function cargar() {
+// Nunca dos cargas a la vez (sondeo rápido, panel, «dbt:escrito»…): si llega otra mientras hay una en curso, se repite al acabar
+let cargando = null, otraCarga = false;
+function cargar() {
+  if (cargando) { otraCarga = true; return cargando; }
+  cargando = (async () => { do { otraCarga = false; await cargarYa(); } while (otraCarga); })().finally(() => { cargando = null; });
+  return cargando;
+}
+async function cargarYa() {
   try {
     desfasados = false;
     ultimos = await leerDatos();
