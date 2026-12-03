@@ -45,7 +45,7 @@ La misma web está publicada en GitHub Pages: **https://deart722.github.io/DashB
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File C:\Proyectos\DashBoardTelco\web\tools\configurar-remoto.ps1
    ```
-   Si la tarea programada falla con «Acceso denegado», vuelve a ejecutarlo desde una PowerShell abierta como administrador.
+   Si Windows no deja crear la tarea completa («Acceso denegado»), el configurador la crea igualmente con `schtasks`, cada 10 minutos. Para que además se ejecute al iniciar sesión, repítelo desde una PowerShell abierta como administrador.
 2. Crea un **token de grano fino** en https://github.com/settings/personal-access-tokens/new:
    - **Repository access:** «Only select repositories» y solo `dashboardtelco-notas` (no añadas `DashBoardTelco`).
    - **Permissions:** con «+ Add permissions», **Contents → Read and write**. **Metadata → Read-only** se pone solo. Quita cualquier otro permiso (Actions, Artifact metadata, Codespaces metadata…).

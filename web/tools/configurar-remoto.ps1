@@ -291,7 +291,22 @@ if (Pregunta '  \u00bfCrear (o actualizar) la tarea SincronizarNotas, cada 10 mi
         }
         if ("$($tarea.Settings.MultipleInstances)" -eq 'IgnoreNew') { Say '  Comprobado: una sola instancia a la vez (IgnoreNew).' }
         else { Say '  Aviso: no he podido confirmar IgnoreNew. Rev{U+00ed}salo en el Programador de tareas (Configuraci{U+00f3}n > Si la tarea ya se est{U+00e1} ejecutando: No iniciar una instancia nueva).' }
-    } catch { Say ("  No se pudo crear la tarea ({0}). Comando que debe ejecutar: {1}" -f $_.Exception.Message, $comandoTarea) }
+    } catch {
+        # Sin permisos de administrador Register-ScheduledTask puede dar "Acceso denegado" (por el disparador al iniciar sesion).
+        # Plan B: schtasks crea la tarea del usuario cada 10 minutos (sin el disparador al iniciar sesion; por defecto no lanza instancias en paralelo).
+        $motivo = $_.Exception.Message
+        if (Get-ScheduledTask -TaskName 'SincronizarNotas' -ErrorAction SilentlyContinue) {
+            Say ("  La tarea existe, pero no se pudo ajustar del todo ({0})." -f $motivo)
+        } else {
+            Say ("  Register-ScheduledTask fall{U+00f3} ({0}). Pruebo con schtasks, cada 10 minutos..." -f $motivo)
+            # Windows PowerShell 5.1 no escapa las comillas de un argumento al pasarlo a un programa; PowerShell 7 si.
+            $tr = $comandoTarea
+            if ($PSVersionTable.PSVersion.Major -lt 7) { $tr = $comandoTarea -replace '"', '\"' }
+            $codigo = Ejecutar 'schtasks' @('/create', '/tn', 'SincronizarNotas', '/sc', 'minute', '/mo', '10', '/f', '/tr', $tr)
+            if ($codigo -eq 0) { Say '  Tarea creada con schtasks: cada 10 minutos (no se ejecuta al iniciar sesi{U+00f3}n; para eso, repite el configurador como administrador).' }
+            else { Say ("  No se pudo crear la tarea. Comando que debe ejecutar: {0}" -f $comandoTarea) }
+        }
+    }
 } else { Say '  No se crea la tarea. Sin ella, las notas no se sincronizan solas con GitHub.' }
 
 # Paso 8
