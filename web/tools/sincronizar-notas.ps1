@@ -55,6 +55,22 @@ try {
         Fin 'ERROR' 'Hay un conflicto sin resolver en el vault; resu\u00e9lvelo en Obsidian o con git y la sincronizaci\u00f3n seguir\u00e1 sola.' 1
     }
 
+    # 1b. Autorreparacion: un apagado o una suspension a mitad de git puede dejar vacias (o con ceros) referencias que git
+    # vuelve a crear solo: ORIG_HEAD, FETCH_HEAD y las copias locales de ramas de GitHub (refs\remotes\). Con ellas rotas,
+    # cada pull falla. Se borran solo esas; nunca las ramas propias (refs\heads\) ni HEAD.
+    $reparadas = 0
+    $candidatas = @()
+    foreach ($n in @('ORIG_HEAD', 'FETCH_HEAD')) { $p = Join-Path $gitDir $n; if (Test-Path -LiteralPath $p) { $candidatas += (Get-Item -LiteralPath $p -Force) } }
+    $remotas = Join-Path $gitDir 'refs\remotes'
+    if (Test-Path -LiteralPath $remotas) { $candidatas += @(Get-ChildItem -LiteralPath $remotas -Recurse -File -Force) }
+    foreach ($c in $candidatas) {
+        $texto = ([IO.File]::ReadAllText($c.FullName)).Trim([char]0, ' ', "`t", "`r", "`n")
+        $primera = ($texto -split "`n")[0]
+        $valida = ($primera -match '^[0-9a-f]{40}([0-9a-f]{24})?(\s|$)' -and $primera -notmatch '^0{40}') -or ($primera -match '^ref: refs/')
+        if (-not $valida) { Remove-Item -LiteralPath $c.FullName -Force; $reparadas++ }
+    }
+    if ($reparadas -gt 0) { Log ("AVISO Reparadas {0} referencias de git da{1}adas (se vuelven a bajar de GitHub)." -f $reparadas, (T 'ñ')) }
+
     # 2. Indice de raw\ para la web remota (sin raw\assets\ ni LEEME)
     $rawDir = Join-Path $Vault 'raw'
     $rutas = New-Object System.Collections.Generic.List[string]

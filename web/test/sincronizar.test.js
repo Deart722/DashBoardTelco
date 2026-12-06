@@ -74,6 +74,27 @@ test("sync: baja un cambio remoto", () => {
   } finally { e.limpiar(); }
 });
 
+test("sync: repara ORIG_HEAD y refs/remotes vacías o con ceros (apagado a mitad de git) y sincroniza; no toca refs/heads", () => {
+  const e = escenario();
+  try {
+    escribir(path.join(e.otro, "wiki", "Tras el apagado.md"), "ok\n");
+    git(e.otro, "add", "-A"); git(e.otro, "commit", "-m", "web: nota"); git(e.otro, "push");
+    const gd = path.join(e.pc, ".git");
+    const mainAntes = leer(path.join(gd, "refs", "heads", "main"));
+    fs.writeFileSync(path.join(gd, "ORIG_HEAD"), " ".repeat(41));
+    escribir(path.join(gd, "refs", "remotes", "origin", "panel"), "0".repeat(40) + "\n");
+    const r = sincronizar(e);
+    assert.equal(r.estado.resultado, "OK", r.log);
+    assert.match(r.log, /AVISO Reparadas 2 referencias/);
+    assert.equal(leer(path.join(e.pc, "wiki", "Tras el apagado.md")), "ok\n");
+    assert.equal(fs.existsSync(path.join(gd, "refs", "remotes", "origin", "panel")), false);
+    assert.notEqual(mainAntes, ""); // la rama propia sigue existiendo y avanzó con el pull
+    assert.match(leer(path.join(gd, "refs", "heads", "main")), /^[0-9a-f]{40}\n$/);
+    // sin daños: no avisa
+    assert.doesNotMatch(sincronizar(e).log.split("\n").filter(Boolean).pop(), /AVISO/);
+  } finally { e.limpiar(); }
+});
+
 test("sync: con conflicto no sube nada y escribe ERROR en estado.json", () => {
   const e = escenario();
   try {
