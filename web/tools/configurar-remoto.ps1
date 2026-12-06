@@ -73,8 +73,9 @@ function GitV { return (Ejecutar 'git' (@('-c', 'core.quotepath=off', '-C', $Vau
 function GitVSilencio { return (Ejecutar 'git' (@('-c', 'core.quotepath=off', '-C', $Vault) + $args) -Silencio) }
 function TieneHerramienta($nombre) { return [bool](Get-Command $nombre -ErrorAction SilentlyContinue) }
 
-$comandoTarea = "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ScriptSync`" -Vault `"$Vault`" -Registro `"$Registro`""
-$argumentosTarea = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ScriptSync`" -Vault `"$Vault`" -Registro `"$Registro`""
+# conhost --headless: la tarea se ejecuta sin abrir (ni hacer parpadear) una ventana de consola.
+$comandoTarea = "conhost.exe --headless powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ScriptSync`" -Vault `"$Vault`" -Registro `"$Registro`""
+$argumentosTarea = "--headless powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ScriptSync`" -Vault `"$Vault`" -Registro `"$Registro`""
 
 # ---------------------------------------------------------------- Simulacion
 if ($Simular) {
@@ -276,7 +277,7 @@ Say '  Si lo fijas, actualiza la variable cuando cambie construir-panel.js. Sin 
 Paso 7 'Crear la tarea programada SincronizarNotas'
 if (Pregunta '  \u00bfCrear (o actualizar) la tarea SincronizarNotas, cada 10 minutos y al iniciar sesi\u00f3n?') {
     try {
-        $accion = New-ScheduledTaskAction -Execute 'powershell' -Argument $argumentosTarea
+        $accion = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $argumentosTarea
         $t1 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10) -RepetitionDuration (New-TimeSpan -Days 3650)
         $t2 = New-ScheduledTaskTrigger -AtLogOn
         $ajustes = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -Hidden -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
