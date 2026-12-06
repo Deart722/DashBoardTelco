@@ -69,7 +69,7 @@ try {
         $valida = ($primera -match '^[0-9a-f]{40}([0-9a-f]{24})?(\s|$)' -and $primera -notmatch '^0{40}') -or ($primera -match '^ref: refs/')
         if (-not $valida) { Remove-Item -LiteralPath $c.FullName -Force; $reparadas++ }
     }
-    if ($reparadas -gt 0) { Log ("AVISO Reparadas {0} referencias de git da{1}adas (se vuelven a bajar de GitHub)." -f $reparadas, (T 'ñ')) }
+    if ($reparadas -gt 0) { Log ("AVISO Reparadas {0} referencias de git estropeadas (se vuelven a bajar de GitHub)." -f $reparadas) }
 
     # 2. Indice de raw\ para la web remota (sin raw\assets\ ni LEEME)
     $rawDir = Join-Path $Vault 'raw'
