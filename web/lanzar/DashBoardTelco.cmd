@@ -1,11 +1,10 @@
 @echo off
 rem Doble clic: arranca el servidor de DashBoardTelco y abre la pagina en el navegador.
 rem Si ya estaba en marcha, solo abre la pagina (nunca arranca un segundo servidor ni para el que hay).
+rem Puerto: 3000; si otro programa lo ocupa (por ejemplo Localcast), 3050. Con PORT definido, solo ese.
 rem Para pararlo, cierra esta ventana (o Ctrl+C dentro de ella).
 setlocal
 title DashBoardTelco
-if "%PORT%"=="" set "PORT=3000"
-set "URL=http://localhost:%PORT%/"
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -14,9 +13,29 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem Elige el puerto con puerto.ps1: "abierto" si DashBoardTelco ya esta en marcha, "libre" u "ocupado"
+set "PEDIDO=%PORT%"
+set "ESTADO="
+set "ARGUMENTOS="
+if not "%PEDIDO%"=="" set "ARGUMENTOS=-Puertos %PEDIDO%"
+for /f "tokens=1,2" %%A in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0puerto.ps1" %ARGUMENTOS%') do (
+  set "PORT=%%A"
+  set "ESTADO=%%B"
+)
+if "%ESTADO%"=="ocupado" (
+  if "%PEDIDO%"=="" (echo Los puertos 3000 y 3050 los usan otros programas. Cierra uno y vuelve a abrir este archivo.) else (echo El puerto %PEDIDO% lo usa otro programa. Cierralo o cambia PORT.)
+  pause
+  exit /b 1
+)
+if not "%ESTADO%"=="abierto" if not "%ESTADO%"=="libre" (
+  echo No se pudo comprobar el puerto.
+  pause
+  exit /b 1
+)
+set "URL=http://localhost:%PORT%/"
+
 rem Ya en marcha: solo abrir la pagina
-powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:%PORT%/' | Out-Null; exit 0 } catch { exit 1 }"
-if not errorlevel 1 (
+if "%ESTADO%"=="abierto" (
   start "" "%URL%"
   exit /b 0
 )

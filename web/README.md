@@ -5,8 +5,10 @@ Interfaz web de DashBoardTelco. Lee el frontmatter de las notas de `DashBoardTel
 ## Arrancar
 **Con doble clic (Windows):** `lanzar/DashBoardTelco.cmd`
 - Comprueba que está Node.
-- Si el servidor ya responde en `PORT` (por defecto 3000), solo abre la página: nunca arranca un segundo servidor ni para el que hay.
-- Si no responde, arranca `node server.js` en esa ventana y abre `http://localhost:<PORT>/` en el navegador predeterminado en cuanto responde (espera hasta 15 s).
+- Elige el puerto con `lanzar/puerto.ps1`: el 3000 y, si otro programa ya lo tiene (por ejemplo Localcast, que también usa el 3000), el 3050. Con `PORT` definido solo prueba ese. Si los dos están ocupados por otros programas, lo dice y no arranca.
+- Si DashBoardTelco ya responde en el 3000 o en el 3050 (lo reconoce por el `<title>` de la página), solo abre la página: nunca arranca un segundo servidor ni para el que hay.
+- Si no, arranca `node server.js` en esa ventana con ese `PORT` y abre `http://localhost:<PORT>/` en el navegador predeterminado en cuanto responde (espera hasta 15 s).
+- El navegador guarda lo de la página (tema, conexión con GitHub…) por dirección: lo guardado en `localhost:3000` no aparece en `localhost:3050`, y al revés.
 - Para pararlo, cierra la ventana.
 
 El navegador lo abre el lanzador, no el servidor: el único programa externo que ejecuta el servidor sigue siendo `pdftotext`.
