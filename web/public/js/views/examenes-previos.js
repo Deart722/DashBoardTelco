@@ -6,10 +6,11 @@ import { strip } from "../lib/formato.js";
 import { enviarJSON } from "../lib/api.js";
 import { examenesAnteriores } from "../lib/examenes-previos.js";
 import { botonExamenAntiguo } from "./examen-antiguo.js";
+import { enunciado, tituloEjercicio } from "./enunciado.js";
 
 const sinPag = (t) => strip(t); // texto sin [[enlaces]]; la cita de página queda como «(raw/….pdf, pág. N)»
 
-function casilla(f, e) {
+function casilla(f, e, i) {
   const chk = el("input", { type: "checkbox", "aria-label": (e.hecho ? "Desmarcar: " : "Marcar como resuelto: ") + sinPag(e.texto).slice(0, 80), ...(e.hecho ? { checked: "" } : {}) });
   chk.addEventListener("change", async () => {
     chk.disabled = true;
@@ -17,7 +18,8 @@ function casilla(f, e) {
     catch (er) { chk.checked = !chk.checked; aviso(er.message, true); }
     finally { chk.disabled = false; }
   });
-  return el("li", { class: e.hecho ? "hecho" : "" }, el("label", {}, chk, el("span", {}, sinPag(e.texto))));
+  const pdf = enunciado(f.ejercicios.map((x) => x.texto), i);
+  return el("li", { class: e.hecho ? "hecho" : "" }, el("label", {}, chk, el("span", {}, pdf ? tituloEjercicio(e.texto) : sinPag(e.texto))), pdf);
 }
 
 // Lo que el usuario despliega se recuerda mientras la página está abierta: la vista se repinta tras cada cambio
@@ -42,7 +44,7 @@ export default function examenesPrevios(d, { punto }) {
         c.fichas.map((x) => el("div", { class: "pv-ficha" },
           el("p", { class: "pv-tit" }, el("b", {}, x.ficha.archivo.replace(/^[^-]+ - /, "")), x.tema ? el("span", { class: "muted" }, " · " + x.tema) : null, el("span", { class: "muted" }, " · " + x.hechos + "/" + x.ejercicios), " ", botonExamenAntiguo(g.asignatura, d, rutaDe(x.ficha.origen))),
           x.ejercicios ? plegable("f:" + x.ficha.archivo, { class: "pv-ej" }, el("summary", {}, "Ver los " + x.ejercicios + (x.ejercicios === 1 ? " ejercicio" : " ejercicios")),
-            el("ul", { class: "ent-lista" }, x.ficha.ejercicios.map((e) => casilla(x.ficha, e))))
+            el("ul", { class: "ent-lista" }, x.ficha.ejercicios.map((e, i) => casilla(x.ficha, e, i))))
             : el("p", { class: "muted" }, "Esta ficha no tiene ejercicios detectados: míralos en el original."))))))))
       : vacio("Aún no hay exámenes anteriores. Sube un examen de años pasados a raw/<Asignatura>/ y pulsa «Procesar archivos»: si lo reconoce como examen, saldrá aquí."));
 }

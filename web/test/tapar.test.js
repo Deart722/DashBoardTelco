@@ -35,3 +35,10 @@ test("un título como «Soluciones de exámenes» no abre zona", async () => {
   const { zonasSolucion } = await cargar();
   assert.deepEqual(zonasSolucion([[L(0.05, "Soluciones de exámenes de cursos anteriores"), L(0.2, "1. Calcule")]]), []);
 });
+
+test("«respuesta al impulso» es parte del enunciado; solo «Respuesta:» abre una zona", async () => {
+  const { zonasSolucion } = await cargar();
+  assert.deepEqual(zonasSolucion([[L(0.1, "1. Sea el sistema cuya"), L(0.2, "respuesta al impulso es h(t)"), L(0.3, "Respuesta en frecuencia H")]]), []);
+  assert.deepEqual(zonasSolucion([[L(0.4, "Respuesta: 3")]]), [{ pag: 1, desde: 0.4, hasta: 1 }]);
+  assert.deepEqual(zonasSolucion([[L(0.5, "RESPUESTA")]]), [{ pag: 1, desde: 0.5, hasta: 1 }]);
+});

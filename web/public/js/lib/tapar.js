@@ -4,7 +4,8 @@
 // siguiente enunciado (número con punto o paréntesis, o «Ejercicio/Problema/Pregunta/Cuestión N»); si no lo hay, sigue en
 // las páginas siguientes. Salida: [{ pag (desde 1), desde, hasta }].
 
-const ABRE = /^\s*(soluci[oó]n|solution|resoluci[oó]n|respuesta)\s*[:.]?(\s|$)/iu;
+// «Respuesta» solo sola o con «:»: «respuesta al impulso / en frecuencia» es enunciado
+const ABRE = /^\s*((soluci[oó]n|solution|resoluci[oó]n)\s*[:.]?(\s|$)|respuesta\s*([:.]|$))/iu;
 const CIERRA = /^\s*(\d{1,2}\s*[.)-]|(ejercicio|problema|pregunta|cuesti[oó]n)\s+\d)/iu;
 
 export function zonasSolucion(paginas) {

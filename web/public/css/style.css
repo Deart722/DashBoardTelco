@@ -357,6 +357,14 @@ details.asig li b { color:var(--ink); font-weight:600; }
 /* Ejercicios de una ficha dentro de la tarjeta del tema */
 .ap-ficha { margin-top:6px; font-size:var(--t-sm); }
 .ap-ficha > summary { cursor:pointer; color:var(--ink2); overflow-wrap:anywhere; }
+/* Enunciado recortado del PDF (views/enunciado.js): papel blanco también en modo oscuro */
+.ej-pdf { flex-basis:100%; width:100%; max-width:760px; min-height:48px; margin:4px 0 10px; }
+.ej-trozo { position:relative; }
+.ej-pdf canvas { display:block; width:100%; height:auto; background:#fff; }
+.ea-final .ent-lista:has(.ej-pdf) { max-height:60vh; }
+.ent-lista li:has(> .ej-pdf) { flex-wrap:wrap; }
+.ap-check li > span:has(> .ej-pdf) { flex:1; min-width:0; }
+.ap-check li.hecho .ej-pdf, .ent-lista li.hecho .ej-pdf { opacity:.55; }
 /* Cuadro «Procesar archivos» */
 .pr-lista { display:flex; flex-direction:column; margin-top:12px; }
 .pr-fila { padding:10px 0; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:6px; font-size:var(--t-sm); }

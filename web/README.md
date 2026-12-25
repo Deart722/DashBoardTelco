@@ -77,6 +77,7 @@ test/                pruebas con node:test (vaults temporales fuera del vault re
   js/editar.js       editar el frontmatter, eliminar (a la papelera) y quitar enlaces a archivos
   js/lib/            dom.js, formato.js, api.js, contexto.js (colores, fechas de la semana, índices), repintado.js (conserva foco, scroll y formularios al repintar)
   js/lib/u12.js      valores ya conocidos para registrar sin teclear (sesión del foco, nota de una fecha); puro
+  js/lib/recorte.js  qué franja del PDF ocupa cada ejercicio de una ficha (puro); views/enunciado.js la dibuja con pdf.js (tapando con «Ver solución» lo que lib/tapar.js detecta como solución y, por el formato, lib/formato-solucion.js: texto en rojo, o normal tras un enunciado en negrita) en Exámenes anteriores, Temas y Examen antiguo en vez del texto extraído (en la web remota sigue el texto)
   js/lib/foco.js     estado y reloj del bloque de foco (localStorage, aviso, pitido y título); lo pinta views/foco.js
   js/lib/preparacion.js  nivel de preparación por tema, fecha y asignatura
   js/lib/tipos.js    los 4 tipos de fecha: nombre, icono y leyenda

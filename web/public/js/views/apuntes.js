@@ -11,6 +11,7 @@ import { encargoPreguntas } from "../lib/encargo.js";
 import { avisosNumeracion } from "../lib/temas.js";
 import { abrirProcesar } from "../procesar.js";
 import { conmutadorArchivo } from "./asignaturas.js";
+import { enunciado, tituloEjercicio } from "./enunciado.js";
 
 const uri = (vault, ruta) => "obsidian://open?vault=" + encodeURIComponent(vault || "Vault") + "&file=" + encodeURIComponent(ruta.replace(/\.md$/i, ""));
 const corto = (ruta) => ruta.split("/").pop().replace(/\.md$/i, "");
@@ -74,7 +75,10 @@ function tarjetaTema(p, d, hoy) {
   const apuntes = p.apuntes.length ? el("ul", {}, p.apuntes.map((r) => el("li", {}, r.soloPC ? archivoPC(corto(r.ruta)) : r.ruta ? el("a", { href: uri(d.vault, r.ruta) }, corto(r.ruta)) : el("span", { class: "muted" }, corto(r.nombre) + " (no existe)"), " ", botonQuitar("temas", t, r.nombre))))
     : el("p", { class: "muted" }, "Sin apuntes");
   // Ejercicios propios del tema y, debajo, los de cada ficha de ese tema (agrupados por ficha)
-  const itemsDe = (nota, lista, carpeta) => lista.map((e) => el("li", { class: e.hecho ? "hecho" : "" }, casilla(nota, e, carpeta), el("span", {}, conEnlaces(e.texto, e.recursos || [], d.vault))));
+  const itemsDe = (nota, lista, carpeta) => lista.map((e, i) => {
+    const pdf = enunciado(lista.map((x) => x.texto), i); // solo los que citan un PDF (los de ficha)
+    return el("li", { class: e.hecho ? "hecho" : "" }, casilla(nota, e, carpeta), el("span", {}, pdf ? [tituloEjercicio(e.texto), pdf] : conEnlaces(e.texto, e.recursos || [], d.vault)));
+  });
   const propios = t.recursos?.ejercicios || t.ejercicios || [];
   const ejercicios = p.ejercicios.length ? el("div", {},
     propios.length ? el("ul", { class: "ap-check" }, itemsDe(t, propios, "temas")) : null,

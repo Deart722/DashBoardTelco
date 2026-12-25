@@ -6,6 +6,7 @@ import { enviarJSON, leerRaw, leerFicha, soloCasa } from "../lib/api.js";
 import { candidatos, proponer, solucionDe } from "../lib/examen-antiguo.js";
 import { zonasSolucion } from "../lib/tapar.js";
 import { abrirPdf } from "../lib/visor-pdf.js";
+import { enunciado, tituloEjercicio } from "./enunciado.js";
 
 const DURACION = 120;
 let dlg = null, temporizador = null, visor = null, observador = null;
@@ -133,7 +134,7 @@ export function abrirExamenAntiguo({ asignatura, ruta }, d) {
         try { ejercicios = (await leerFicha(x.ficha.archivo)).ejercicios || []; }
         catch (er) { lista.replaceChildren(el("p", { class: "msg err", role: "alert" }, "No se pudieron leer los ejercicios: " + er.message)); return; }
       }
-      lista.replaceChildren(ejercicios.length ? el("ul", { class: "ent-lista" }, ejercicios.map((e) => casilla(x.ficha, e)))
+      lista.replaceChildren(ejercicios.length ? el("ul", { class: "ent-lista" }, ejercicios.map((e, i) => casilla(x.ficha, e, ejercicios.map((y) => y.texto), i)))
         : el("p", { class: "muted" }, "La ficha no tiene ejercicios detectados: apunta en papel cuáles te salieron."));
     })();
     const sesion = el("button", { type: "button", class: "btn-sec" }, "Apuntar como sesión");
@@ -166,7 +167,7 @@ export function abrirExamenAntiguo({ asignatura, ruta }, d) {
 }
 
 // Casilla de un ejercicio de la ficha (mismo patrón que Exámenes anteriores: 409 si la ficha cambió → se avisa y se deshace)
-function casilla(f, e) {
+function casilla(f, e, textos, i) {
   const chk = el("input", { type: "checkbox", ...(e.hecho ? { checked: "" } : {}) });
   chk.addEventListener("change", async () => {
     chk.disabled = true;
@@ -174,7 +175,8 @@ function casilla(f, e) {
     catch (er) { chk.checked = !chk.checked; aviso(er.message, true); }
     finally { chk.disabled = false; }
   });
-  return el("li", {}, el("label", {}, chk, el("span", {}, strip(e.texto))));
+  const pdf = enunciado(textos, i);
+  return el("li", {}, el("label", {}, chk, el("span", {}, pdf ? tituloEjercicio(e.texto) : strip(e.texto))), pdf);
 }
 
 // Botón para abrir el cuadro: «Examen antiguo» (elige el examen) o «Hacerlo» (uno concreto)
